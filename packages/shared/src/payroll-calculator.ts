@@ -1,11 +1,11 @@
 import type {
+  CalculatedDeductions,
+  DeductionsConfig,
+  Earnings,
+  JKKRiskLevel,
   PTKPStatus,
   TERCategory,
-  JKKRiskLevel,
-  Earnings,
-  DeductionsConfig,
-  CalculatedDeductions,
-} from "./payroll.schema";
+} from './payroll.schema';
 
 // ============================================
 // Constants
@@ -25,18 +25,18 @@ export const PTKP_ANNUAL = {
  * Mapping PTKP Status to TER Category (PP 58/2023, PMK 168/2023)
  */
 export const PTKP_TO_TER_CATEGORY: Record<PTKPStatus, TERCategory> = {
-  "TK/0": "A",
-  "TK/1": "A",
-  "K/0": "A",
-  "TK/2": "B",
-  "TK/3": "B",
-  "K/1": "B",
-  "K/2": "B",
-  "K/3": "C",
-  "K/I/0": "A",
-  "K/I/1": "B",
-  "K/I/2": "B",
-  "K/I/3": "C",
+  'TK/0': 'A',
+  'TK/1': 'A',
+  'K/0': 'A',
+  'TK/2': 'B',
+  'TK/3': 'B',
+  'K/1': 'B',
+  'K/2': 'B',
+  'K/3': 'C',
+  'K/I/0': 'A',
+  'K/I/1': 'B',
+  'K/I/2': 'B',
+  'K/I/3': 'C',
 };
 
 /**
@@ -89,7 +89,7 @@ export const TER_MONTHLY_RATES: Record<TERCategory, Array<[number, number]>> = {
     [695_000_000, 0.26],
     [910_000_000, 0.27],
     [1_400_000_000, 0.28],
-    [Infinity, 0.34],
+    [Number.POSITIVE_INFINITY, 0.34],
   ],
   B: [
     [6_200_000, 0],
@@ -131,7 +131,7 @@ export const TER_MONTHLY_RATES: Record<TERCategory, Array<[number, number]>> = {
     [704_000_000, 0.25],
     [957_000_000, 0.26],
     [1_405_000_000, 0.27],
-    [Infinity, 0.34],
+    [Number.POSITIVE_INFINITY, 0.34],
   ],
   C: [
     [6_600_000, 0],
@@ -174,7 +174,7 @@ export const TER_MONTHLY_RATES: Record<TERCategory, Array<[number, number]>> = {
     [709_000_000, 0.25],
     [965_000_000, 0.26],
     [1_419_000_000, 0.27],
-    [Infinity, 0.34],
+    [Number.POSITIVE_INFINITY, 0.34],
   ],
 };
 
@@ -226,7 +226,7 @@ export function getTERCategory(ptkpStatus: PTKPStatus): TERCategory {
 export function calculateGrossSalary(earnings: Earnings): number {
   const otherEarningsTotal = earnings.otherEarnings.reduce(
     (sum: number, item: { name: string; amount: number }) => sum + item.amount,
-    0
+    0,
   );
 
   return (
@@ -247,10 +247,7 @@ export function calculateGrossSalary(earnings: Earnings): number {
  * Calculate PPh 21 using TER Monthly Rate (Jan-Nov)
  * For December, use progressive rates (not implemented in v1)
  */
-export function calculatePPh21TER(
-  grossSalary: number,
-  ptkpStatus: PTKPStatus
-): number {
+export function calculatePPh21TER(grossSalary: number, ptkpStatus: PTKPStatus): number {
   const category = getTERCategory(ptkpStatus);
   const rates = TER_MONTHLY_RATES[category];
 
@@ -289,10 +286,7 @@ export function calculateBPJSKesehatan(grossSalary: number): {
  * Calculate BPJS Ketenagakerjaan JKK (Jaminan Kecelakaan Kerja)
  * Employer only
  */
-export function calculateBPJSJKK(
-  grossSalary: number,
-  riskLevel: JKKRiskLevel
-): number {
+export function calculateBPJSJKK(grossSalary: number, riskLevel: JKKRiskLevel): number {
   const rate = BPJS_KETENAGAKERJAAN.JKK_RATES[riskLevel];
   return Math.round(grossSalary * rate);
 }
@@ -313,12 +307,8 @@ export function calculateBPJSJHT(grossSalary: number): {
   employer: number;
   total: number;
 } {
-  const employee = Math.round(
-    grossSalary * BPJS_KETENAGAKERJAAN.JHT_EMPLOYEE_RATE
-  );
-  const employer = Math.round(
-    grossSalary * BPJS_KETENAGAKERJAAN.JHT_EMPLOYER_RATE
-  );
+  const employee = Math.round(grossSalary * BPJS_KETENAGAKERJAAN.JHT_EMPLOYEE_RATE);
+  const employer = Math.round(grossSalary * BPJS_KETENAGAKERJAAN.JHT_EMPLOYER_RATE);
 
   return {
     employee,
@@ -335,17 +325,10 @@ export function calculateBPJSJP(grossSalary: number): {
   employer: number;
   total: number;
 } {
-  const salaryBase = Math.min(
-    grossSalary,
-    BPJS_KETENAGAKERJAAN.JP_MAX_SALARY_BASE
-  );
+  const salaryBase = Math.min(grossSalary, BPJS_KETENAGAKERJAAN.JP_MAX_SALARY_BASE);
 
-  const employee = Math.round(
-    salaryBase * BPJS_KETENAGAKERJAAN.JP_EMPLOYEE_RATE
-  );
-  const employer = Math.round(
-    salaryBase * BPJS_KETENAGAKERJAAN.JP_EMPLOYER_RATE
-  );
+  const employee = Math.round(salaryBase * BPJS_KETENAGAKERJAAN.JP_EMPLOYEE_RATE);
+  const employer = Math.round(salaryBase * BPJS_KETENAGAKERJAAN.JP_EMPLOYER_RATE);
 
   return {
     employee,
@@ -360,7 +343,7 @@ export function calculateBPJSJP(grossSalary: number): {
 export function calculateAllDeductions(
   earnings: Earnings,
   config: DeductionsConfig,
-  ptkpStatus: PTKPStatus
+  ptkpStatus: PTKPStatus,
 ): CalculatedDeductions {
   const grossSalary = calculateGrossSalary(earnings);
 
@@ -389,23 +372,15 @@ export function calculateAllDeductions(
   // Custom deductions
   const customDeductionsTotal = config.customDeductions.reduce(
     (sum: number, item: { name: string; amount: number }) => sum + item.amount,
-    0
+    0,
   );
 
   // Calculate totals
   const totalEmployeeDeductions =
-    pph21 +
-    bpjsKesehatan.employee +
-    bpjsJht.employee +
-    bpjsJp.employee +
-    customDeductionsTotal;
+    pph21 + bpjsKesehatan.employee + bpjsJht.employee + bpjsJp.employee + customDeductionsTotal;
 
   const totalEmployerContributions =
-    bpjsKesehatan.employer +
-    bpjsJkk +
-    bpjsJkm +
-    bpjsJht.employer +
-    bpjsJp.employer;
+    bpjsKesehatan.employer + bpjsJkk + bpjsJkm + bpjsJht.employer + bpjsJp.employer;
 
   return {
     pph21,
@@ -426,10 +401,7 @@ export function calculateAllDeductions(
 /**
  * Calculate net salary (Take Home Pay)
  */
-export function calculateNetSalary(
-  grossSalary: number,
-  deductions: CalculatedDeductions
-): number {
+export function calculateNetSalary(grossSalary: number, deductions: CalculatedDeductions): number {
   return grossSalary - deductions.totalEmployeeDeductions;
 }
 
@@ -437,9 +409,9 @@ export function calculateNetSalary(
  * Format currency to Indonesian Rupiah format
  */
 export function formatRupiah(amount: number): string {
-  return new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(amount);
@@ -449,5 +421,5 @@ export function formatRupiah(amount: number): string {
  * Format number with thousand separators
  */
 export function formatNumber(amount: number): string {
-  return new Intl.NumberFormat("id-ID").format(amount);
+  return new Intl.NumberFormat('id-ID').format(amount);
 }

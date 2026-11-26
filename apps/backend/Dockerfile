@@ -9,8 +9,9 @@ WORKDIR /app
 # Copy all files (respecting .dockerignore)
 COPY . .
 
-# Install dependencies
-RUN pnpm install
+# Install dependencies and generate prisma client
+RUN pnpm install && \
+    pnpm --filter @pdf-editor/database generate
 
 EXPOSE 3001
 

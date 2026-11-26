@@ -1,11 +1,5 @@
-import {
-  X,
-  CheckCircle2,
-  AlertTriangle,
-  MousePointerClick,
-  FileDown,
-} from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from 'framer-motion';
+import { AlertTriangle, CheckCircle2, FileDown, MousePointerClick, X } from 'lucide-react';
 
 interface TutorialModalProps {
   isOpen: boolean;
@@ -42,6 +36,7 @@ export function TutorialModal({ isOpen, onClose }: TutorialModalProps) {
                 Panduan Editor
               </h2>
               <button
+                type="button"
                 onClick={onClose}
                 className="p-2 -mr-2 text-dark-400 hover:text-white hover:bg-white/5 rounded-full transition-colors"
               >
@@ -79,12 +74,13 @@ export function TutorialModal({ isOpen, onClose }: TutorialModalProps) {
               <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20">
                 <p className="text-red-400 text-sm font-medium flex items-start gap-2">
                   <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
-                  Use with your own risk. Pastikan penggunaan dokumen ini sesuai
-                  dengan hukum dan peraturan yang berlaku.
+                  Use with your own risk. Pastikan penggunaan dokumen ini sesuai dengan hukum dan
+                  peraturan yang berlaku.
                 </p>
               </div>
 
               <button
+                type="button"
                 onClick={onClose}
                 className="w-full py-3 px-4 bg-primary-600 hover:bg-primary-500 text-white rounded-xl font-medium transition-colors flex items-center justify-center gap-2"
               >

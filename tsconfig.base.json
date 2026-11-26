@@ -1,0 +1,11 @@
+{
+  "_comment": "Strict overlay — merge these compilerOptions into your framework's generated tsconfig.json. Do NOT use this as a standalone tsconfig.",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true
+  }
+}

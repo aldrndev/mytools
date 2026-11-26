@@ -41,6 +41,8 @@ export interface EditOperation {
   height: number;
   fontSize: number;
   fontName: string;
+  shift?: number;
+  isNumeric?: boolean;
 }
 
 // API Request/Response types
@@ -69,56 +71,64 @@ export interface ApiError {
 
 // Payroll/Salary Slip exports
 export {
-  // Schemas
-  PTKPStatusSchema,
-  TERCategorySchema,
-  JKKRiskLevelSchema,
-  CompanyInfoSchema,
-  EmployeeInfoSchema,
-  EarningsSchema,
-  DeductionsConfigSchema,
+  type CalculatedDeductions,
   CalculatedDeductionsSchema,
-  PayrollPeriodSchema,
-  SalarySlipDataSchema,
-  TemplateIdSchema,
-  SlipThemeSchema,
-  OrientationSchema,
+  type CompanyInfo,
+  CompanyInfoSchema,
+  type CreateSalarySlipRequest,
+  CreateSalarySlipRequestSchema,
+  type DeductionsConfig,
+  DeductionsConfigSchema,
+  type Earnings,
+  EarningsSchema,
+  type EmployeeInfo,
+  EmployeeInfoSchema,
+  type GenerateSalarySlipRequest,
   GenerateSalarySlipRequestSchema,
+  type JKKRiskLevel,
+  JKKRiskLevelSchema,
+  type ListSalarySlipsQuery,
+  ListSalarySlipsQuerySchema,
+  type Orientation,
+  OrientationSchema,
+  type PayrollPeriod,
+  PayrollPeriodSchema,
   // Types
   type PTKPStatus,
-  type TERCategory,
-  type JKKRiskLevel,
-  type CompanyInfo,
-  type EmployeeInfo,
-  type Earnings,
-  type DeductionsConfig,
-  type CalculatedDeductions,
-  type PayrollPeriod,
+  // Schemas
+  PTKPStatusSchema,
   type SalarySlipData,
-  type TemplateId,
+  SalarySlipDataSchema,
+  type SavedSalarySlip,
+  SavedSalarySlipSchema,
   type SlipTheme,
-  type Orientation,
-  type GenerateSalarySlipRequest,
-} from "./payroll.schema";
+  SlipThemeSchema,
+  type TERCategory,
+  TERCategorySchema,
+  type TemplateId,
+  TemplateIdSchema,
+  type UpdateSalarySlipRequest,
+  UpdateSalarySlipRequestSchema,
+} from './payroll.schema';
 
 export {
+  BPJS_KESEHATAN,
+  BPJS_KETENAGAKERJAAN,
+  calculateAllDeductions,
+  calculateBPJSJHT,
+  calculateBPJSJKK,
+  calculateBPJSJKM,
+  calculateBPJSJP,
+  calculateBPJSKesehatan,
+  calculateGrossSalary,
+  calculateNetSalary,
+  calculatePPh21TER,
+  formatNumber,
+  formatRupiah,
+  // Functions
+  getTERCategory,
   // Constants
   PTKP_ANNUAL,
   PTKP_TO_TER_CATEGORY,
   TER_MONTHLY_RATES,
-  BPJS_KESEHATAN,
-  BPJS_KETENAGAKERJAAN,
-  // Functions
-  getTERCategory,
-  calculateGrossSalary,
-  calculatePPh21TER,
-  calculateBPJSKesehatan,
-  calculateBPJSJKK,
-  calculateBPJSJKM,
-  calculateBPJSJHT,
-  calculateBPJSJP,
-  calculateAllDeductions,
-  calculateNetSalary,
-  formatRupiah,
-  formatNumber,
-} from "./payroll-calculator";
+} from './payroll-calculator';

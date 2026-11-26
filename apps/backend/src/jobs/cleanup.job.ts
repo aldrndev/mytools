@@ -1,17 +1,24 @@
-import cron from "node-cron";
-import fs from "node:fs/promises";
-import path from "node:path";
-import { config } from "../config/index.js";
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { Queue, Worker } from 'bullmq';
+import Redis from 'ioredis';
+import { config } from '../config/index.js';
 
 const CLEANUP_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours
 
+const connection = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
+  maxRetriesPerRequest: null,
+});
+
+// biome-ignore lint/suspicious/noExplicitAny: BullMQ Connection Types
+export const cleanupQueue = new Queue('cleanup', { connection: connection as any });
+
 async function cleanDirectory(directory: string) {
   try {
-    // Check if directory exists
     try {
       await fs.access(directory);
     } catch {
-      return; // Directory doesn't exist, skip
+      return;
     }
 
     const files = await fs.readdir(directory);
@@ -19,7 +26,7 @@ async function cleanDirectory(directory: string) {
     let deletedCount = 0;
 
     for (const file of files) {
-      if (file === ".gitkeep") continue;
+      if (file === '.gitkeep') continue;
 
       const filePath = path.join(directory, file);
       try {
@@ -34,30 +41,37 @@ async function cleanDirectory(directory: string) {
     }
 
     if (deletedCount > 0) {
-      console.log(
-        `[Cleanup] Deleted ${deletedCount} old files from ${directory}`
-      );
     }
   } catch (err) {
     console.error(`[Cleanup] Error cleaning directory ${directory}:`, err);
   }
 }
 
-export function startCleanupJob() {
-  // Run every day at 00:00
-  cron.schedule("0 0 * * *", async () => {
-    console.log("[Cleanup] Starting daily cleanup job...");
-
-    // Clean temp directory
+const worker = new Worker(
+  'cleanup',
+  async (_job) => {
     await cleanDirectory(config.storage.tempDir);
 
-    // Clean public salary slips
-    // output directory is at project root/output/salary-slips
-    const salarySlipsDir = path.join(process.cwd(), "output/salary-slips");
+    const salarySlipsDir = path.join(process.cwd(), 'output/salary-slips');
     await cleanDirectory(salarySlipsDir);
+  },
+  // biome-ignore lint/suspicious/noExplicitAny: BullMQ connection types
+  { connection: connection as any },
+);
 
-    console.log("[Cleanup] Job finished.");
-  });
+worker.on('failed', (_job, err) => {
+  console.error('[Cleanup] Job failed:', err);
+});
 
-  console.log("[Cleanup] Job scheduled (Daily at 00:00)");
+export async function startCleanupJob() {
+  await cleanupQueue.add(
+    'daily-cleanup',
+    {},
+    {
+      repeat: {
+        pattern: '0 0 * * *',
+      },
+      jobId: 'daily-cleanup-job',
+    },
+  );
 }

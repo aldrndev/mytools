@@ -10,7 +10,7 @@ COPY . .
 
 RUN pnpm install
 
-EXPOSE 5173
+EXPOSE 5180
 
 # Run in dev mode, exposed to host
 CMD ["pnpm", "--filter", "@pdf-editor/web", "dev", "--host"]

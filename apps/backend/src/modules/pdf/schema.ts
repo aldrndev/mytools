@@ -1,11 +1,11 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export const uploadPdfSchema = z.object({
   file: z.any(), // Handled by multipart
 });
 
 export const editPdfSchema = z.object({
-  documentId: z.string().uuid(),
+  documentId: z.string(),
   edits: z.array(
     z.object({
       textItemId: z.string(),
@@ -18,7 +18,9 @@ export const editPdfSchema = z.object({
       height: z.number(),
       fontSize: z.number(),
       fontName: z.string(),
-    })
+      shift: z.number().optional(),
+      isNumeric: z.boolean().optional(),
+    }),
   ),
   password: z.string().optional(),
 });

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 // ============================================
 // Enum Definitions
@@ -11,18 +11,18 @@ import { z } from "zod";
  * - Number suffix = number of dependents (0-3)
  */
 export const PTKPStatusSchema = z.enum([
-  "TK/0", // Single, no dependents
-  "TK/1", // Single, 1 dependent
-  "TK/2", // Single, 2 dependents
-  "TK/3", // Single, 3 dependents
-  "K/0", // Married, no dependents (spouse not working)
-  "K/1", // Married, 1 dependent
-  "K/2", // Married, 2 dependents
-  "K/3", // Married, 3 dependents
-  "K/I/0", // Married, spouse working, no dependents
-  "K/I/1", // Married, spouse working, 1 dependent
-  "K/I/2", // Married, spouse working, 2 dependents
-  "K/I/3", // Married, spouse working, 3 dependents
+  'TK/0', // Single, no dependents
+  'TK/1', // Single, 1 dependent
+  'TK/2', // Single, 2 dependents
+  'TK/3', // Single, 3 dependents
+  'K/0', // Married, no dependents (spouse not working)
+  'K/1', // Married, 1 dependent
+  'K/2', // Married, 2 dependents
+  'K/3', // Married, 3 dependents
+  'K/I/0', // Married, spouse working, no dependents
+  'K/I/1', // Married, spouse working, 1 dependent
+  'K/I/2', // Married, spouse working, 2 dependents
+  'K/I/3', // Married, spouse working, 3 dependents
 ]);
 
 export type PTKPStatus = z.infer<typeof PTKPStatusSchema>;
@@ -30,18 +30,18 @@ export type PTKPStatus = z.infer<typeof PTKPStatusSchema>;
 /**
  * TER Category based on PTKP Status (PP 58/2023)
  */
-export const TERCategorySchema = z.enum(["A", "B", "C"]);
+export const TERCategorySchema = z.enum(['A', 'B', 'C']);
 export type TERCategory = z.infer<typeof TERCategorySchema>;
 
 /**
  * JKK Risk Level for BPJS Ketenagakerjaan
  */
 export const JKKRiskLevelSchema = z.enum([
-  "VERY_LOW", // 0.24%
-  "LOW", // 0.54%
-  "MEDIUM", // 0.89%
-  "HIGH", // 1.27%
-  "VERY_HIGH", // 1.74%
+  'VERY_LOW', // 0.24%
+  'LOW', // 0.54%
+  'MEDIUM', // 0.89%
+  'HIGH', // 1.27%
+  'VERY_HIGH', // 1.74%
 ]);
 
 export type JKKRiskLevel = z.infer<typeof JKKRiskLevelSchema>;
@@ -51,20 +51,17 @@ export type JKKRiskLevel = z.infer<typeof JKKRiskLevelSchema>;
 // ============================================
 
 export const CompanyInfoSchema = z.object({
-  name: z.string().min(1, "Company name is required"),
-  address: z.string().optional().default(""),
-  phone: z.string().optional().default(""),
-  email: z.string().email().optional().or(z.literal("")),
-  npwp: z.string().optional().default(""),
-  logoUrl: z.string().optional().default(""),
-  logoBase64: z.string().optional().default(""),
+  name: z.string().min(1, 'Company name is required'),
+  address: z.string().optional().default(''),
+  logoUrl: z.string().optional().default(''),
+  logoBase64: z.string().optional().default(''),
 });
 
 export type CompanyInfo = z.infer<typeof CompanyInfoSchema>;
 
 export const EmployeeInfoSchema = z.object({
-  name: z.string().min(1, "Employee name is required"),
-  employeeId: z.string().min(1, "Employee ID is required"),
+  name: z.string().min(1, 'Employee name is required'),
+  employeeId: z.string().min(1, 'Employee ID is required'),
   position: z.string().optional(),
   department: z.string().optional(),
   joinDate: z.string().optional(),
@@ -77,7 +74,7 @@ export const EmployeeInfoSchema = z.object({
 export type EmployeeInfo = z.infer<typeof EmployeeInfoSchema>;
 
 export const EarningsSchema = z.object({
-  basicSalary: z.number().min(0, "Basic salary must be positive"),
+  basicSalary: z.number().min(0, 'Basic salary must be positive'),
   positionAllowance: z.number().min(0).default(0),
   transportAllowance: z.number().min(0).default(0),
   mealAllowance: z.number().min(0).default(0),
@@ -91,7 +88,7 @@ export const EarningsSchema = z.object({
       z.object({
         name: z.string(),
         amount: z.number(),
-      })
+      }),
     )
     .default([]),
 });
@@ -99,7 +96,7 @@ export const EarningsSchema = z.object({
 export type Earnings = z.infer<typeof EarningsSchema>;
 
 export const DeductionsConfigSchema = z.object({
-  jkkRiskLevel: JKKRiskLevelSchema.default("LOW"),
+  jkkRiskLevel: JKKRiskLevelSchema.default('LOW'),
   includeBpjsKesehatan: z.boolean().default(true),
   includeBpjsKetenagakerjaan: z.boolean().default(true),
   customDeductions: z
@@ -107,7 +104,7 @@ export const DeductionsConfigSchema = z.object({
       z.object({
         name: z.string(),
         amount: z.number(),
-      })
+      }),
     )
     .default([]),
 });
@@ -128,7 +125,7 @@ export const CalculatedDeductionsSchema = z.object({
     z.object({
       name: z.string(),
       amount: z.number(),
-    })
+    }),
   ),
   totalEmployeeDeductions: z.number(),
   totalEmployerContributions: z.number(),
@@ -158,49 +155,74 @@ export const SalarySlipDataSchema = z.object({
 export type SalarySlipData = z.infer<typeof SalarySlipDataSchema>;
 
 export const SlipThemeSchema = z.enum([
-  "default",
-  "blue",
-  "green",
-  "dark",
-  "red",
-  "gold",
-  "grey",
-  "orange",
-  "navy",
-  "monochrome",
+  'default',
+  'blue',
+  'green',
+  'dark',
+  'red',
+  'gold',
+  'grey',
+  'orange',
+  'navy',
+  'monochrome',
 ]);
 
 export type SlipTheme = z.infer<typeof SlipThemeSchema>;
 
-export const OrientationSchema = z.enum(["portrait", "landscape"]);
+export const OrientationSchema = z.enum(['portrait', 'landscape']);
 
 export type Orientation = z.infer<typeof OrientationSchema>;
 
 // Template & Theme Types
-export const TemplateIdSchema = z.enum([
-  "formal_standar",
-  "formal_bordered",
-  "formal_compact",
-  "formal_detailed",
-  "formal_executive",
-  "formal_simple",
-  "formal_corporate",
-  "formal_classic",
-  "formal_clean",
-  "formal_professional",
-  "formal_elegant",
-  "formal_business",
-  "formal_structured",
-]);
+export const TemplateIdSchema = z.enum(['formal_standar', 'formal_compact', 'formal_corporate']);
 export type TemplateId = z.infer<typeof TemplateIdSchema>;
 
 export const GenerateSalarySlipRequestSchema = z.object({
   data: SalarySlipDataSchema,
   templateId: TemplateIdSchema,
-  theme: SlipThemeSchema.default("default"),
-  orientation: OrientationSchema.default("portrait"),
+  theme: SlipThemeSchema.default('default'),
+  orientation: OrientationSchema.default('portrait'),
 });
 
-export type GenerateSalarySlipRequest = z.infer<
-  typeof GenerateSalarySlipRequestSchema
->;
+export type GenerateSalarySlipRequest = z.infer<typeof GenerateSalarySlipRequestSchema>;
+
+// Saved Salary Slip (DB Persistence) Schemas
+export const SavedSalarySlipSchema = z.object({
+  id: z.string(),
+  companyName: z.string(),
+  employeeName: z.string(),
+  employeeId: z.string(),
+  periodMonth: z.number(),
+  periodYear: z.number(),
+  templateId: z.string(),
+  theme: z.string(),
+  grossSalary: z.number(),
+  netSalary: z.number(),
+  data: SalarySlipDataSchema,
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type SavedSalarySlip = z.infer<typeof SavedSalarySlipSchema>;
+
+export const CreateSalarySlipRequestSchema = z.object({
+  data: SalarySlipDataSchema,
+  templateId: TemplateIdSchema.default('formal_standar'),
+  theme: SlipThemeSchema.default('default'),
+});
+
+export type CreateSalarySlipRequest = z.infer<typeof CreateSalarySlipRequestSchema>;
+
+export const UpdateSalarySlipRequestSchema = CreateSalarySlipRequestSchema.partial();
+
+export type UpdateSalarySlipRequest = z.infer<typeof UpdateSalarySlipRequestSchema>;
+
+export const ListSalarySlipsQuerySchema = z.object({
+  search: z.string().optional(),
+  month: z.coerce.number().optional(),
+  year: z.coerce.number().optional(),
+  page: z.coerce.number().optional(),
+  limit: z.coerce.number().optional(),
+});
+
+export type ListSalarySlipsQuery = z.infer<typeof ListSalarySlipsQuerySchema>;

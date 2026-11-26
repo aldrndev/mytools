@@ -1,19 +1,19 @@
-import { motion } from "framer-motion";
+import { useMutation } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
+import { motion } from 'framer-motion';
 import {
+  ArrowLeft,
+  CheckCircle,
   ChevronLeft,
   ChevronRight,
-  ZoomIn,
-  ZoomOut,
   Download,
   Edit3,
-  CheckCircle,
   X,
-  ArrowLeft,
-} from "lucide-react";
-import { Link } from "react-router-dom";
-import { useMutation } from "@tanstack/react-query";
-import { useEditorStore } from "@/stores/editorStore";
-import { editPdf, type EditRequest } from "@/services/api";
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
+import { type EditRequest, editPdf } from '@/services/api';
+import { useEditorStore } from '@/stores/editorStore';
 
 export function EditorToolbar() {
   const {
@@ -35,16 +35,22 @@ export function EditorToolbar() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
-      if (!document) throw new Error("No document loaded");
+      if (!document) throw new Error('No document loaded');
 
-      const edits: EditRequest["edits"] = modifiedItems.map((item) => {
-        // Calculate shift based on exact width from PDF data
-        // We avoid custom estimations and rely on the reported width relative to character count
+      const edits: EditRequest['edits'] = modifiedItems.map((item) => {
+        const textToCheck = item.originalText || item.text;
+        const isNumeric =
+          /^[-+]?[\d.,\s]+(?:\s*(?:CR|DB|DR))?$/i.test(textToCheck.trim()) &&
+          !textToCheck.includes('/') &&
+          !/[a-zA-Z]{3,}/.test(textToCheck.trim()) &&
+          /\d/.test(textToCheck.trim());
+
         let shift = 0;
         const originalLength = item.originalText.length;
         const newLength = item.text.length;
 
-        if (originalLength > 0 && item.width > 0) {
+        // Shift is only applicable to right-aligned numeric fields (e.g. monetary amounts in tables)
+        if (isNumeric && originalLength > 0 && item.width > 0) {
           const avgCharWidth = item.width / originalLength;
           shift = (newLength - originalLength) * avgCharWidth;
         }
@@ -60,7 +66,8 @@ export function EditorToolbar() {
           height: item.height,
           fontSize: item.fontSize,
           fontName: item.fontName,
-          shift: shift, // Send calculated shift to backend
+          shift: shift,
+          isNumeric: isNumeric,
         };
       });
 
@@ -79,20 +86,20 @@ export function EditorToolbar() {
       setLoading(false);
       if (data.success && data.downloadUrl) {
         // Trigger download
-        const link = window.document.createElement("a");
+        const link = window.document.createElement('a');
         // Ensure absolute URL by prepending backend host if needed
-        const apiUrl = import.meta.env.VITE_API_URL || "";
-        const fullUrl = data.downloadUrl.startsWith("http")
+        const apiUrl = import.meta.env.VITE_API_URL || '';
+        const fullUrl = data.downloadUrl.startsWith('http')
           ? data.downloadUrl
           : `${apiUrl}${data.downloadUrl}`;
 
         link.href = fullUrl;
-        link.download = `edited-${pdfFile?.name || "document.pdf"}`;
+        link.download = `edited-${pdfFile?.name || 'document.pdf'}`;
         window.document.body.appendChild(link);
         link.click();
         window.document.body.removeChild(link);
       } else {
-        setError(data.error || "Failed to save PDF");
+        setError(data.error || 'Failed to save PDF');
       }
     },
     onError: (err: Error) => {
@@ -123,7 +130,7 @@ export function EditorToolbar() {
           </div>
           <div>
             <p className="font-medium text-dark-100 truncate max-w-[200px]">
-              {pdfFile?.name || "Document"}
+              {pdfFile?.name || 'Document'}
             </p>
             <p className="text-sm text-dark-400">
               Page {currentPage + 1} of {document.totalPages}
@@ -134,6 +141,7 @@ export function EditorToolbar() {
         {/* Page Navigation */}
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setCurrentPage(Math.max(0, currentPage - 1))}
             disabled={currentPage === 0}
             className="p-2 rounded-lg bg-dark-700 hover:bg-dark-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -144,9 +152,8 @@ export function EditorToolbar() {
             {currentPage + 1} / {document.totalPages}
           </span>
           <button
-            onClick={() =>
-              setCurrentPage(Math.min(document.totalPages - 1, currentPage + 1))
-            }
+            type="button"
+            onClick={() => setCurrentPage(Math.min(document.totalPages - 1, currentPage + 1))}
             disabled={currentPage === document.totalPages - 1}
             className="p-2 rounded-lg bg-dark-700 hover:bg-dark-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
           >
@@ -157,6 +164,7 @@ export function EditorToolbar() {
         {/* Zoom Controls */}
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => setZoom(zoom - 0.25)}
             disabled={zoom <= 0.5}
             className="p-2 rounded-lg bg-dark-700 hover:bg-dark-600 disabled:opacity-50 transition-colors"
@@ -167,6 +175,7 @@ export function EditorToolbar() {
             {Math.round(zoom * 100)}%
           </span>
           <button
+            type="button"
             onClick={() => setZoom(zoom + 0.25)}
             disabled={zoom >= 3}
             className="p-2 rounded-lg bg-dark-700 hover:bg-dark-600 disabled:opacity-50 transition-colors"
@@ -180,7 +189,7 @@ export function EditorToolbar() {
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/30">
             <CheckCircle className="w-4 h-4 text-green-400" />
             <span className="text-sm text-green-400 font-medium">
-              {modifiedItems.length} change{modifiedItems.length > 1 ? "s" : ""}
+              {modifiedItems.length} change{modifiedItems.length > 1 ? 's' : ''}
             </span>
           </div>
         )}
@@ -188,6 +197,7 @@ export function EditorToolbar() {
         {/* Actions */}
         <div className="flex items-center gap-3">
           <button
+            type="button"
             onClick={reset}
             className="flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 transition-colors"
           >
@@ -196,6 +206,7 @@ export function EditorToolbar() {
           </button>
 
           <button
+            type="button"
             onClick={() => saveMutation.mutate()}
             disabled={!hasChanges || saveMutation.isPending}
             className="btn-gradient flex items-center gap-2 px-5 py-2 rounded-lg font-medium disabled:opacity-50 disabled:cursor-not-allowed"

@@ -7,14 +7,25 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "backend": "pnpm --filter @pdf-editor/backend dev",
-    "web": "pnpm --filter @pdf-editor/web dev"
+    "web": "pnpm --filter @pdf-editor/web dev",
+    "docker:up": "docker compose up -d",
+    "docker:up:build": "docker compose up -d --build",
+    "docker:down": "docker compose down"
   },
   "devDependencies": {
-    "turbo": "^2.3.3",
-    "typescript": "^5.7.2"
+    "@biomejs/biome": "2.5.2",
+    "turbo": "^2.10.3",
+    "typescript": "^6.0.3"
   },
   "packageManager": "pnpm@9.15.0",
   "engines": {
     "node": ">=20.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "hono": "4.12.25",
+      "@hono/node-server": "1.19.13",
+      "uuid": "11.1.1"
+    }
   }
 }

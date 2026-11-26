@@ -4,25 +4,43 @@ node_modules/
 # Build outputs
 dist/
 build/
+out/
+.next/
+.expo/
 .turbo/
+.vercel/
 
-# Temp files
+# Temp & Generated files
 temp/
 output/
 *.log
+*.generated.*
+*.gen.*
+*.tsbuildinfo
+*.min.js
+
+# Test & Coverage
+coverage/
+playwright-report/
+test-results/
+.playwright/
+
+# Storybook
+storybook-static/
 
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# IDE
+# Docker
+docker-compose.override.yml
+
+# IDE & OS
 .idea/
 .vscode/
 *.swp
 *.swo
-
-# OS
 .DS_Store
 Thumbs.db
 

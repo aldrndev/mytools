@@ -1,4 +1,10 @@
 services:
+  redis:
+    image: redis:alpine
+    container_name: bank_redis
+    restart: always
+
+
   pdf-service:
     build:
       context: ./apps/pdf-service
@@ -21,10 +27,12 @@ services:
       - PDF_SERVICE_URL=http://pdf-service:3002
       - PORT=3001
       - CORS_ORIGIN=https://mytools-web.vercel.app
+      - REDIS_URL=redis://redis:6379
       # Add other env vars here or use env_file
     volumes:
       - ./apps/backend/temp:/app/apps/backend/temp
       - ./output:/app/apps/backend/output
     depends_on:
       - pdf-service
+      - redis
     restart: always

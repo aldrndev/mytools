@@ -1,6 +1,6 @@
-import { Palette, ArrowLeft } from "lucide-react";
-import { useSalarySlipStore } from "@/stores/salarySlipStore";
-import type { TemplateId } from "@pdf-editor/shared";
+import type { TemplateId } from '@pdf-editor/shared';
+import { ArrowLeft, Palette } from 'lucide-react';
+import { useSalarySlipStore } from '@/stores/salarySlipStore';
 
 interface TemplateSelectorProps {
   onNext: () => void;
@@ -8,23 +8,9 @@ interface TemplateSelectorProps {
 }
 
 const TEMPLATES: { id: TemplateId; name: string; desc: string }[] = [
-  { id: "formal_standar", name: "Standar", desc: "Format dasar slip gaji" },
-  { id: "formal_bordered", name: "Berbingkai", desc: "Dengan border lengkap" },
-  { id: "formal_compact", name: "Kompak", desc: "Format hemat ruang" },
-  { id: "formal_detailed", name: "Detail", desc: "Informasi lengkap" },
-  {
-    id: "formal_executive",
-    name: "Eksekutif",
-    desc: "Format ringkas profesional",
-  },
-  { id: "formal_simple", name: "Simpel", desc: "Minimalis tanpa hiasan" },
-  { id: "formal_corporate", name: "Korporat", desc: "Gaya perusahaan besar" },
-  { id: "formal_classic", name: "Klasik", desc: "Tampilan tradisional" },
-  { id: "formal_clean", name: "Bersih", desc: "Ruang putih lega" },
-  { id: "formal_professional", name: "Profesional", desc: "Kesan formal kuat" },
-  { id: "formal_elegant", name: "Elegan", desc: "Sentuhan tipografi halus" },
-  { id: "formal_business", name: "Bisnis", desc: "Format standar bisnis" },
-  { id: "formal_structured", name: "Terstruktur", desc: "Grid yang rapi" },
+  { id: 'formal_standar', name: 'Standar Umum', desc: 'Format dua kolom standar HRD' },
+  { id: 'formal_compact', name: 'Slip Rahasia', desc: 'Format ringkas 1 kolom (Thermal/A5)' },
+  { id: 'formal_corporate', name: 'Korporat', desc: 'Format resmi & tegas untuk enterprise' },
 ];
 
 export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
@@ -39,8 +25,8 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
   return (
     <div className="glass-card p-4 sm:p-8">
       <div className="flex items-center gap-4 mb-6 sm:mb-8">
-        <div className="w-12 h-12 rounded-xl bg-primary-500/20 flex items-center justify-center">
-          <Palette className="w-6 h-6 text-primary-400" />
+        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
+          <Palette className="w-6 h-6 text-emerald-400" />
         </div>
         <div>
           <h2 className="text-2xl font-bold text-white">Pilih Template</h2>
@@ -51,9 +37,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Template Selection */}
         <div>
-          <h3 className="text-lg font-semibold text-white mb-4">
-            Layout Template
-          </h3>
+          <h3 className="text-lg font-semibold text-white mb-4">Layout Template</h3>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
             {TEMPLATES.map((t) => (
               <button
@@ -62,22 +46,18 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
                 onClick={() => setSelectedTemplate(t.id)}
                 className={`p-3 rounded-lg border-2 transition-all text-left ${
                   selectedTemplate === t.id
-                    ? "border-primary-500 bg-primary-500/10"
-                    : "border-dark-600 bg-dark-800/50 hover:border-dark-500"
+                    ? 'border-emerald-500 bg-emerald-500/10'
+                    : 'border-dark-700/50 bg-dark-900/40 hover:border-dark-500'
                 }`}
               >
                 <span
                   className={`text-sm font-semibold block ${
-                    selectedTemplate === t.id
-                      ? "text-primary-400"
-                      : "text-white"
+                    selectedTemplate === t.id ? 'text-emerald-400' : 'text-white'
                   }`}
                 >
                   {t.name}
                 </span>
-                <span className="text-xs text-dark-400 line-clamp-2">
-                  {t.desc}
-                </span>
+                <span className="text-xs text-dark-400 line-clamp-2">{t.desc}</span>
               </button>
             ))}
           </div>
@@ -85,17 +65,15 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
 
         {/* Orientation Selection */}
         <div>
-          <h3 className="text-lg font-semibold text-white mb-4">
-            Orientasi Kertas
-          </h3>
+          <h3 className="text-lg font-semibold text-white mb-4">Orientasi Kertas</h3>
           <div className="grid grid-cols-2 gap-4 max-w-sm">
             <button
               type="button"
-              onClick={() => setOrientation("portrait")}
+              onClick={() => setOrientation('portrait')}
               className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-3 ${
-                orientation === "portrait"
-                  ? "border-primary-500 bg-primary-500/10"
-                  : "border-dark-600 bg-dark-800/50 hover:border-dark-500"
+                orientation === 'portrait'
+                  ? 'border-emerald-500 bg-emerald-500/10'
+                  : 'border-dark-700/50 bg-dark-900/40 hover:border-dark-500'
               }`}
             >
               <div className="w-10 h-14 border-2 border-current rounded flex items-center justify-center opacity-50">
@@ -103,9 +81,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
               </div>
               <span
                 className={`font-medium ${
-                  orientation === "portrait"
-                    ? "text-primary-400"
-                    : "text-dark-300"
+                  orientation === 'portrait' ? 'text-emerald-400' : 'text-dark-300'
                 }`}
               >
                 Portrait
@@ -113,11 +89,11 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
             </button>
             <button
               type="button"
-              onClick={() => setOrientation("landscape")}
+              onClick={() => setOrientation('landscape')}
               className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-3 ${
-                orientation === "landscape"
-                  ? "border-primary-500 bg-primary-500/10"
-                  : "border-dark-600 bg-dark-800/50 hover:border-dark-500"
+                orientation === 'landscape'
+                  ? 'border-emerald-500 bg-emerald-500/10'
+                  : 'border-dark-700/50 bg-dark-900/40 hover:border-dark-500'
               }`}
             >
               <div className="w-14 h-10 border-2 border-current rounded flex items-center justify-center opacity-50">
@@ -125,9 +101,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
               </div>
               <span
                 className={`font-medium ${
-                  orientation === "landscape"
-                    ? "text-primary-400"
-                    : "text-dark-300"
+                  orientation === 'landscape' ? 'text-emerald-400' : 'text-dark-300'
                 }`}
               >
                 Landscape
@@ -148,7 +122,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
           </button>
           <button
             type="submit"
-            className="btn-gradient px-8 py-3 rounded-xl font-semibold text-white w-full sm:w-auto"
+            className="bg-emerald-600 hover:bg-emerald-500 transition-colors px-8 py-3 rounded-xl font-semibold text-white w-full sm:w-auto"
           >
             Lihat Preview
           </button>

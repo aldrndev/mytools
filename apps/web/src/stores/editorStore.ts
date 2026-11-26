@@ -1,4 +1,4 @@
-import { create } from "zustand";
+import { create } from 'zustand';
 
 export interface TextItem {
   id: string;
@@ -146,9 +146,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const { document } = get();
     if (!document) return [];
 
-    return document.pages.flatMap((page) =>
-      page.textItems.filter((item) => item.isModified)
-    );
+    return document.pages.flatMap((page) => page.textItems.filter((item) => item.isModified));
   },
 
   addLoadedFont: (fontName) => {

@@ -21,11 +21,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+import re
+
+def is_numeric_text(text: str) -> bool:
+    """
+    Returns True if the text represents a purely numeric/currency amount that is right-aligned in financial statements.
+    Examples that ARE numeric:
+      '50,000.00', '1.250.000,00', '100.00 CR', '50.00 DB', '-1,500.00', '25000'
+    Examples that are NOT numeric (must remain left-aligned without shift):
+      '01 April 2026 - 30 April 2026', '30 April 2026', '17/04/2026', '04/26-4/4-9302',
+      'AGUNG', 'PERIODE', 'TRX_OB Card Monthly Fee 28April2026'
+    """
+    cleaned = text.strip()
+    if not cleaned:
+        return False
+    if not re.search(r'\d', cleaned):
+        return False
+    if '/' in cleaned or re.search(r'[a-zA-Z]{3,}', cleaned):
+        return False
+    pattern = r'^[-+]?[\d.,\s]+(?:\s*(?:CR|DB|DR))?$'
+    return bool(re.match(pattern, cleaned, re.IGNORECASE))
+
+
 class EditOperation:
     def __init__(self, data: dict):
         self.page_index = data.get("pageIndex", 0)
         self.original_text = data.get("originalText", "")
         self.new_text = data.get("newText", "")
+        self.is_numeric = data.get("isNumeric", None)
 
 
 def get_raw_bytes(obj) -> bytes:
@@ -161,61 +184,56 @@ def process_stream_and_shift(page, stream_obj, edit_map: Dict[str, EditOperation
                 if decoded_text in edit_map:
                     edit_op = edit_map[decoded_text]
                     
-                    # --- CALCULATE EXACT SHIFT ---
-                    old_w_units = calculate_text_width_in_units(edit_op.original_text, current_font_widths)
-                    new_w_units = calculate_text_width_in_units(edit_op.new_text, current_font_widths)
-                    diff_units = new_w_units - old_w_units
-                    shift_amount = (diff_units / 1000.0) * current_font_size
+                    # Only calculate/apply shift for right-aligned numeric amounts (e.g. table currencies)
+                    # Left-aligned text (dates, names, labels, sentences) must retain its original starting X anchor.
+                    should_shift = edit_op.is_numeric if edit_op.is_numeric is not None else is_numeric_text(edit_op.original_text)
                     
-                    logger.info(f"MATCH ({op_name}): '{decoded_text}' -> '{edit_op.new_text}'")
-                    logger.info(f"  Shift: {shift_amount:.4f} pt")
+                    shift_amount = 0.0
+                    if should_shift:
+                        old_w_units = calculate_text_width_in_units(edit_op.original_text, current_font_widths)
+                        new_w_units = calculate_text_width_in_units(edit_op.new_text, current_font_widths)
+                        diff_units = new_w_units - old_w_units
+                        shift_amount = (diff_units / 1000.0) * current_font_size
                     
-                    # --- APPLY SHIFT TO PREVIOUS POSITIONING OPERATOR ---
-                    found_pos = False
+                    logger.info(f"MATCH ({op_name}): '{decoded_text}' -> '{edit_op.new_text}' (shift: {shift_amount:.4f} pt, should_shift: {should_shift})")
                     
-                    # Look backwards for positioning
-                    for j in range(len(new_instructions) - 1, -1, -1):
-                        prev_ops, prev_op = new_instructions[j]
-                        prev_op_str = str(prev_op)
+                    if shift_amount != 0.0:
+                        # --- APPLY SHIFT TO PREVIOUS POSITIONING OPERATOR ---
+                        found_pos = False
                         
-                        if prev_op_str in ["Td", "TD"]:
-                            # Explicit move: Adjust X
-                            old_tx = float(prev_ops[0])
-                            old_ty = float(prev_ops[1])
-                            new_instructions[j] = ([old_tx - shift_amount, old_ty], prev_op)
-                            found_pos = True
-                            break
-                        
-                        elif prev_op_str == "Tm":
-                            # Matrix move: Adjust e (index 4)
-                            if len(prev_ops) >= 6:
-                                floats = [float(x) for x in prev_ops]
-                                floats[4] -= shift_amount
-                                new_instructions[j] = (floats, prev_op)
+                        # Look backwards for positioning
+                        for j in range(len(new_instructions) - 1, -1, -1):
+                            prev_ops, prev_op = new_instructions[j]
+                            prev_op_str = str(prev_op)
+                            
+                            if prev_op_str in ["Td", "TD"]:
+                                # Explicit move: Adjust X
+                                old_tx = float(prev_ops[0])
+                                old_ty = float(prev_ops[1])
+                                new_instructions[j] = ([old_tx - shift_amount, old_ty], prev_op)
                                 found_pos = True
                                 break
-                                
-                        elif prev_op_str == "T*":
-                            # Newline (move down, reset x to 0 relative).
-                            # Can't modify T*, must insert Td(shift, 0) AFTER it.
-                            # Since we are modifying 'new_instructions', we insert at j+1
-                            # NOTE: Left shift = negative x. 
-                            # If we want to move left (because text got wider), we apply negative shift.
-                            # new_x = 0 - shift_amount
-                            new_instructions.insert(j + 1, ([-shift_amount, 0], pikepdf.Operator("Td")))
-                            found_pos = True
-                            break
+                            
+                            elif prev_op_str == "Tm":
+                                # Matrix move: Adjust e (index 4)
+                                if len(prev_ops) >= 6:
+                                    floats = [float(x) for x in prev_ops]
+                                    floats[4] -= shift_amount
+                                    new_instructions[j] = (floats, prev_op)
+                                    found_pos = True
+                                    break
+                                    
+                            elif prev_op_str == "T*":
+                                new_instructions.insert(j + 1, ([-shift_amount, 0], pikepdf.Operator("Td")))
+                                found_pos = True
+                                break
 
-                        elif prev_op_str in ["BT"]: 
-                            break
-                    
-                    if not found_pos:
-                        # If no positioning found (e.g. right at start of BT, or implicit flow),
-                        # Insert Td immediately before this text op.
-                        # However, we are appending the text op later.
-                        # So we append Td to new_instructions NOW.
-                        logger.info("No pos op found, inserting Td before text.")
-                        new_instructions.append(([-shift_amount, 0], pikepdf.Operator("Td")))
+                            elif prev_op_str in ["BT"]: 
+                                break
+                        
+                        if not found_pos:
+                            logger.info("No pos op found, inserting Td before text.")
+                            new_instructions.append(([-shift_amount, 0], pikepdf.Operator("Td")))
 
                     # --- REPLACE TEXT CONTENT ---
                     # We normalize everything to 'Tj' for simplicity.

@@ -1,14 +1,14 @@
-import { z } from "zod";
 import {
   CompanyInfoSchema,
-  EmployeeInfoSchema,
-  EarningsSchema,
   DeductionsConfigSchema,
-  PayrollPeriodSchema,
-  TemplateIdSchema,
-  SlipThemeSchema,
+  EarningsSchema,
+  EmployeeInfoSchema,
   OrientationSchema,
-} from "@pdf-editor/shared";
+  PayrollPeriodSchema,
+  SlipThemeSchema,
+  TemplateIdSchema,
+} from '@pdf-editor/shared';
+import { z } from 'zod';
 
 // Request Schemas
 export const GenerateSalarySlipBodySchema = z.object({
@@ -18,13 +18,11 @@ export const GenerateSalarySlipBodySchema = z.object({
   earnings: EarningsSchema,
   deductionsConfig: DeductionsConfigSchema,
   templateId: TemplateIdSchema,
-  theme: SlipThemeSchema.default("default"),
-  orientation: OrientationSchema.default("portrait"),
+  theme: SlipThemeSchema.default('default'),
+  orientation: OrientationSchema.default('portrait'),
 });
 
-export type GenerateSalarySlipBody = z.infer<
-  typeof GenerateSalarySlipBodySchema
->;
+export type GenerateSalarySlipBody = z.infer<typeof GenerateSalarySlipBodySchema>;
 
 // Response Schemas
 export const GenerateSalarySlipResponseSchema = z.object({
@@ -44,9 +42,7 @@ export const GenerateSalarySlipResponseSchema = z.object({
   }),
 });
 
-export type GenerateSalarySlipResponse = z.infer<
-  typeof GenerateSalarySlipResponseSchema
->;
+export type GenerateSalarySlipResponse = z.infer<typeof GenerateSalarySlipResponseSchema>;
 
 export const ListTemplatesResponseSchema = z.object({
   success: z.boolean(),
@@ -56,7 +52,7 @@ export const ListTemplatesResponseSchema = z.object({
       name: z.string(),
       description: z.string(),
       thumbnailUrl: z.string().optional(),
-    })
+    }),
   ),
 });
 
