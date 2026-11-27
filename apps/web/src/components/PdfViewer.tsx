@@ -17,36 +17,13 @@ interface EditableTextLayerProps {
 }
 
 export function EditableTextLayer({ pageWidth, pageHeight, scale }: EditableTextLayerProps) {
-  const { document, currentPage, editingItemId, setEditingItemId, updateTextItem, addLoadedFont } =
+  const { document, currentPage, editingItemId, setEditingItemId, updateTextItem } =
     useEditorStore();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const [inputValue, setInputValue] = useState('');
 
   const page = document?.pages[currentPage];
-
-  // Load fonts from backend
-  useEffect(() => {
-    const loadFonts = async () => {
-      if (!document?.fonts || !document.id) return;
-
-      for (const [fontId, _fontInfo] of Object.entries(document.fonts)) {
-        if (loadedFontFaces.has(fontId)) continue;
-
-        try {
-          const fontUrl = `/api/pdf/${document.id}/font/${fontId}`;
-          const fontFace = new FontFace(fontId, `url(${fontUrl})`);
-          await fontFace.load();
-          // biome-ignore lint/suspicious/noExplicitAny: Font API not in DOM types
-          (window.document as any).fonts.add(fontFace);
-          loadedFontFaces.add(fontId);
-          addLoadedFont(fontId);
-        } catch (_err) {}
-      }
-    };
-
-    loadFonts();
-  }, [document?.id, document?.fonts, addLoadedFont]);
 
   useEffect(() => {
     if (editingItemId && inputRef.current) {

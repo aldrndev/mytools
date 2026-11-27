@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Calendar,
   DollarSign,
+  Download,
   Edit,
   Eye,
   FileText,
@@ -12,10 +13,16 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  Upload,
   Users,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { deleteSalarySlip, fetchSalarySlips } from '../services/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  deleteSalarySlip,
+  exportSalarySlipsBackup,
+  fetchSalarySlips,
+  importSalarySlipsBackup,
+} from '../services/api';
 
 const MONTH_NAMES = [
   'Januari',
@@ -43,6 +50,38 @@ export function SalarySlipHistoryPage() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
   const [previewSlip, setPreviewSlip] = useState<SavedSalarySlip | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExportBackup = async () => {
+    try {
+      const json = await exportSalarySlipsBackup();
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `salary-slips-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    } catch (err) {
+      setError((err as Error).message || 'Gagal mengekspor data backup');
+    }
+  };
+
+  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      await importSalarySlipsBackup(raw);
+      await loadHistory();
+    } catch (err) {
+      setError((err as Error).message || 'Gagal mengimpor file backup');
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const loadHistory = async () => {
     setIsLoading(true);
@@ -115,11 +154,38 @@ export function SalarySlipHistoryPage() {
               </h1>
             </div>
             <p className="text-dark-400 text-sm pl-10">
-              Kelola dan lihat riwayat slip gaji yang telah dibuat dan tersimpan di database.
+              Kelola dan lihat riwayat slip gaji yang tersimpan secara lokal di perangkat Anda (100%
+              offline).
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center flex-wrap gap-3">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              onChange={handleImportBackup}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-dark-900 border border-dark-700/50 hover:bg-dark-800 text-dark-300 hover:text-white rounded-xl transition text-sm font-medium"
+              title="Impor Backup JSON"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Import</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportBackup}
+              disabled={slips.length === 0}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-dark-900 border border-dark-700/50 hover:bg-dark-800 text-dark-300 hover:text-white rounded-xl transition text-sm font-medium disabled:opacity-40"
+              title="Ekspor Backup JSON"
+            >
+              <Download className="w-4 h-4" />
+              <span>Backup</span>
+            </button>
             <button
               type="button"
               onClick={loadHistory}

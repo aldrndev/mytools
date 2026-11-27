@@ -12,13 +12,8 @@ export default defineConfig({
   },
   server: {
     port: 5180,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3001', // Updated to match development Docker Compose backend port (3001)
-        changeOrigin: true,
-      },
-    },
   },
+  assetsInclude: ['**/*.wasm'],
   optimizeDeps: {
     include: ['pdfjs-dist'],
   },

@@ -57,3 +57,10 @@ __pycache__/
 .pytest_cache/
 apps/pdf-service/venv/
 apps/pdf-service/__pycache__/
+
+# Rust
+target/
+packages/rust-core/pkg/
+apps/mobile/macos/Frameworks/
+apps/mobile/ios/RustLibs/
+apps/mobile/android/app/src/main/jniLibs/

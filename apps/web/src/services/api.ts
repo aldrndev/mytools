@@ -1,3 +1,43 @@
+import type {
+  CreateSalarySlipRequest,
+  ListSalarySlipsQuery,
+  SavedSalarySlip,
+  UpdateSalarySlipRequest,
+} from '@pdf-editor/shared';
+import {
+  calculateAllDeductions,
+  calculateGrossSalary,
+  calculateNetSalary,
+  SavedSalarySlipSchema,
+} from '@pdf-editor/shared';
+import { get, set } from 'idb-keyval';
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import type {
+  TextItem as PdfJsTextItem,
+  TextMarkedContent,
+} from 'pdfjs-dist/types/src/display/api';
+import { useEditorStore } from '@/stores/editorStore';
+import initWasm, { editPdfBytes } from '@/wasm/pdf_editor_core/pdf_editor_core.js';
+import wasmUrl from '@/wasm/pdf_editor_core/pdf_editor_core_bg.wasm?url';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+
+const MAX_PDF_FILE_SIZE = 50 * 1024 * 1024; // 50MB
+const SALARY_SLIPS_IDB_KEY = 'offline-salary-slip-records-v1';
+
+let wasmInitPromise: Promise<unknown> | null = null;
+
+async function ensureWasmInitialized(): Promise<void> {
+  if (!wasmInitPromise) {
+    wasmInitPromise = initWasm({ module_or_path: wasmUrl }).catch((err) => {
+      wasmInitPromise = null;
+      throw err;
+    });
+  }
+  await wasmInitPromise;
+}
+
 export class ApiError extends Error {
   code?: string;
   constructor(message: string, code?: string) {
@@ -6,8 +46,6 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
-
-const API_BASE = `${import.meta.env.VITE_API_URL || ''}/api`;
 
 export interface UploadResponse {
   success: boolean;
@@ -37,6 +75,7 @@ export interface UploadResponse {
 
 export interface EditRequest {
   documentId: string;
+  file?: File | null;
   edits: Array<{
     textItemId: string;
     pageIndex: number;
@@ -58,63 +97,194 @@ export interface EditResponse {
   success: boolean;
   downloadUrl?: string;
   error?: string;
-  code?: string; // Add code for error handling
+  code?: string;
 }
 
+function isPdfJsTextItem(item: PdfJsTextItem | TextMarkedContent): item is PdfJsTextItem {
+  return 'str' in item && item.str.trim().length > 0;
+}
+
+function mapPdfTextItem(
+  docId: string,
+  pageIndex: number,
+  index: number,
+  item: PdfJsTextItem,
+  viewportTransform: number[],
+) {
+  const transform = item.transform ?? [1, 0, 0, 1, 0, 0];
+  const tx = transform[4] ?? 0;
+  const ty = transform[5] ?? 0;
+
+  const x =
+    tx * (viewportTransform[0] ?? 1) +
+    ty * (viewportTransform[2] ?? 0) +
+    (viewportTransform[4] ?? 0);
+  const y =
+    tx * (viewportTransform[1] ?? 0) +
+    ty * (viewportTransform[3] ?? 1) +
+    (viewportTransform[5] ?? 0);
+  const fallbackSize = Math.abs(transform[0] ?? 12) || 12;
+
+  return {
+    id: `${docId}-p${pageIndex}-t${index}`,
+    text: item.str,
+    x,
+    y,
+    width: typeof item.width === 'number' ? item.width : 100,
+    height: typeof item.height === 'number' && item.height > 0 ? item.height : fallbackSize,
+    fontSize: fallbackSize,
+    fontName: typeof item.fontName === 'string' ? item.fontName : 'Helvetica',
+    pageIndex,
+  };
+}
+
+/**
+ * Parses PDF pages and extracts text coordinates locally in the browser using `pdfjs-dist`.
+ */
 export async function uploadPdf(file: File, password?: string): Promise<UploadResponse> {
-  const formData = new FormData();
-  formData.append('file', file);
-
-  const headers: Record<string, string> = {};
-  if (password) {
-    headers['x-pdf-password'] = password;
+  if (file.size > MAX_PDF_FILE_SIZE) {
+    throw new ApiError('File size exceeds 50MB limit');
   }
 
-  const response = await fetch(`${API_BASE}/pdf/upload`, {
-    method: 'POST',
-    headers,
-    body: formData,
-  });
+  const docId = crypto.randomUUID();
+  const arrayBuffer = await file.arrayBuffer();
+  const uint8Array = new Uint8Array(arrayBuffer);
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new ApiError(error.error || 'Failed to upload PDF', error.code);
+  let pdfDoc: pdfjsLib.PDFDocumentProxy;
+  try {
+    const loadingTask = pdfjsLib.getDocument({
+      data: uint8Array,
+      password: password || undefined,
+    });
+    pdfDoc = await loadingTask.promise;
+  } catch (error: unknown) {
+    const err = error as { name?: string; code?: number; message?: string };
+    if (err?.name === 'PasswordException' || err?.code === 1 || err?.code === 2) {
+      throw new ApiError('Password required to open this PDF', 'PASSWORD_REQUIRED');
+    }
+    throw new ApiError(err?.message || 'Failed to parse PDF');
   }
 
-  return response.json();
-}
+  const pages: NonNullable<UploadResponse['document']>['pages'] = [];
 
-export async function editPdf(request: EditRequest): Promise<EditResponse> {
-  const response = await fetch(`${API_BASE}/pdf/edit`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
+  for (let i = 0; i < pdfDoc.numPages; i++) {
+    const page = await pdfDoc.getPage(i + 1);
+    const viewport = page.getViewport({ scale: 1.0 });
+    const textContent = await page.getTextContent();
+    const m = (viewport.transform || [1, 0, 0, 1, 0, 0]) as number[];
+
+    const textItems = textContent.items
+      .filter(isPdfJsTextItem)
+      .map((item, idx) => mapPdfTextItem(docId, i, idx, item, m));
+
+    pages.push({
+      pageIndex: i,
+      width: viewport.width,
+      height: viewport.height,
+      textItems,
+    });
+  }
+
+  return {
+    success: true,
+    document: {
+      id: docId,
+      filename: file.name,
+      totalPages: pdfDoc.numPages,
+      pages,
     },
-    body: JSON.stringify(request),
-  });
+  };
+}
 
-  if (!response.ok) {
-    const error = await response.json();
-    throw new Error(error.error || 'Failed to edit PDF');
+function resolveEditTarget(
+  edit: EditRequest['edits'][number],
+  doc: ReturnType<typeof useEditorStore.getState>['document'],
+) {
+  const page = doc?.pages[edit.pageIndex];
+  if (!page) {
+    return {
+      pageIndex: edit.pageIndex,
+      originalText: edit.originalText,
+      newText: edit.newText,
+      isNumeric: edit.isNumeric,
+      matchIndex: undefined as number | undefined,
+    };
   }
 
-  return response.json();
+  const originalText =
+    edit.originalText ||
+    page.textItems.find((t) => t.id === edit.textItemId)?.originalText ||
+    page.textItems.find((t) => t.id === edit.textItemId)?.text ||
+    '';
+
+  let matchIndex: number | undefined;
+  const targetTrimmed = originalText.trim();
+  if (targetTrimmed) {
+    let count = 0;
+    for (const item of page.textItems) {
+      if ((item.originalText || item.text).trim() === targetTrimmed) {
+        if (item.id === edit.textItemId) {
+          matchIndex = count;
+          break;
+        }
+        count++;
+      }
+    }
+  }
+
+  return {
+    pageIndex: edit.pageIndex,
+    originalText,
+    newText: edit.newText,
+    isNumeric: edit.isNumeric,
+    matchIndex,
+  };
 }
 
-export function getDownloadUrl(documentId: string): string {
-  return `${API_BASE}/pdf/${documentId}/download`;
+/**
+ * Mutates PDF content streams locally via Rust WebAssembly (`packages/rust-core`).
+ */
+export async function editPdf(request: EditRequest): Promise<EditResponse> {
+  const storeState = useEditorStore.getState();
+  const sourceFile = request.file ?? storeState.pdfFile;
+  if (!sourceFile) {
+    throw new Error('Source PDF file not found in memory. Please re-open the PDF.');
+  }
+
+  await ensureWasmInitialized();
+
+  const enrichedEdits = request.edits.map((edit) => resolveEditTarget(edit, storeState.document));
+
+  const pdfBytes = new Uint8Array(await sourceFile.arrayBuffer());
+  const editedBytes = editPdfBytes(
+    pdfBytes,
+    JSON.stringify(enrichedEdits),
+    request.password || undefined,
+  );
+
+  const outputCopy = new Uint8Array(editedBytes.byteLength);
+  outputCopy.set(editedBytes);
+  const blob = new Blob([outputCopy], { type: 'application/pdf' });
+  const downloadUrl = URL.createObjectURL(blob);
+
+  return {
+    success: true,
+    downloadUrl,
+  };
 }
 
 // ============================================
-// Salary Slip Database CRUD API
+// Offline Salary Slip Persistence (IndexedDB)
 // ============================================
 
-import type {
-  CreateSalarySlipRequest,
-  ListSalarySlipsQuery,
-  SavedSalarySlip,
-  UpdateSalarySlipRequest,
-} from '@pdf-editor/shared';
+async function readAllSlips(): Promise<SavedSalarySlip[]> {
+  const stored = await get<SavedSalarySlip[]>(SALARY_SLIPS_IDB_KEY);
+  return Array.isArray(stored) ? stored : [];
+}
+
+async function writeAllSlips(slips: SavedSalarySlip[]): Promise<void> {
+  await set(SALARY_SLIPS_IDB_KEY, slips);
+}
 
 export interface SalarySlipListResponse {
   success: boolean;
@@ -130,77 +300,195 @@ export interface SalarySlipListResponse {
 export async function fetchSalarySlips(
   query: ListSalarySlipsQuery = {},
 ): Promise<SalarySlipListResponse> {
-  const params = new URLSearchParams();
-  if (query.search) params.append('search', query.search);
-  if (query.month) params.append('month', String(query.month));
-  if (query.year) params.append('year', String(query.year));
-  if (query.page) params.append('page', String(query.page));
-  if (query.limit) params.append('limit', String(query.limit));
+  const all = await readAllSlips();
+  const q = query.search?.trim().toLowerCase();
 
-  const response = await fetch(`${API_BASE}/salary-slip/records?${params.toString()}`);
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new ApiError(error.error || 'Gagal mengambil data riwayat slip gaji', error.code);
-  }
+  const filtered = all.filter((slip) => {
+    if (query.month && slip.periodMonth !== query.month) return false;
+    if (query.year && slip.periodYear !== query.year) return false;
+    if (q) {
+      const matchesName = slip.employeeName.toLowerCase().includes(q);
+      const matchesId = slip.employeeId.toLowerCase().includes(q);
+      const matchesCompany = slip.companyName.toLowerCase().includes(q);
+      if (!matchesName && !matchesId && !matchesCompany) return false;
+    }
+    return true;
+  });
 
-  return response.json();
+  filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
+  const page = Math.max(1, Number(query.page) || 1);
+  const limit = Math.min(200, Math.max(1, Number(query.limit) || 20));
+  const start = (page - 1) * limit;
+  const paginated = filtered.slice(start, start + limit);
+
+  return {
+    success: true,
+    data: paginated,
+    meta: {
+      total: filtered.length,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(filtered.length / limit)),
+    },
+  };
 }
 
 export async function getSalarySlip(id: string): Promise<SavedSalarySlip> {
-  const response = await fetch(`${API_BASE}/salary-slip/records/${id}`);
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new ApiError(error.error || 'Slip gaji tidak ditemukan', error.code);
+  const all = await readAllSlips();
+  const found = all.find((item) => item.id === id);
+  if (!found) {
+    throw new ApiError('Slip gaji tidak ditemukan', 'NOT_FOUND');
   }
-
-  const result = await response.json();
-  return result.data;
+  return found;
 }
 
 export async function saveSalarySlip(payload: CreateSalarySlipRequest): Promise<SavedSalarySlip> {
-  const response = await fetch(`${API_BASE}/salary-slip/records`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
+  const { data, templateId = 'formal_standar', theme = 'default' } = payload;
+  const grossSalary = data.grossSalary ?? calculateGrossSalary(data.earnings);
+  const deductions =
+    data.calculatedDeductions ??
+    calculateAllDeductions(data.earnings, data.deductionsConfig, data.employee.ptkpStatus);
+  const netSalary = data.netSalary ?? calculateNetSalary(grossSalary, deductions);
+  const now = new Date().toISOString();
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new ApiError(error.error || 'Gagal menyimpan slip gaji', error.code);
-  }
+  const record: SavedSalarySlip = {
+    id: crypto.randomUUID(),
+    companyName: data.company.name,
+    employeeName: data.employee.name,
+    employeeId: data.employee.employeeId,
+    periodMonth: data.period.month,
+    periodYear: data.period.year,
+    templateId,
+    theme,
+    grossSalary,
+    netSalary,
+    data: {
+      ...data,
+      grossSalary,
+      netSalary,
+      calculatedDeductions: deductions,
+      generatedAt: data.generatedAt ?? now,
+    },
+    createdAt: now,
+    updatedAt: now,
+  };
 
-  const result = await response.json();
-  return result.data;
+  const all = await readAllSlips();
+  await writeAllSlips([record, ...all]);
+  return record;
 }
 
 export async function updateSalarySlip(
   id: string,
   payload: UpdateSalarySlipRequest,
 ): Promise<SavedSalarySlip> {
-  const response = await fetch(`${API_BASE}/salary-slip/records/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new ApiError(error.error || 'Gagal memperbarui slip gaji', error.code);
+  const all = await readAllSlips();
+  const idx = all.findIndex((item) => item.id === id);
+  const existing = idx >= 0 ? all[idx] : undefined;
+  if (!existing) {
+    throw new ApiError('Slip gaji tidak ditemukan', 'NOT_FOUND');
   }
+  const nextData = payload.data ?? existing.data;
+  const grossSalary = calculateGrossSalary(nextData.earnings);
+  const deductions = calculateAllDeductions(
+    nextData.earnings,
+    nextData.deductionsConfig,
+    nextData.employee.ptkpStatus,
+  );
+  const netSalary = calculateNetSalary(grossSalary, deductions);
+  const now = new Date().toISOString();
 
-  const result = await response.json();
-  return result.data;
+  const updated: SavedSalarySlip = {
+    ...existing,
+    companyName: nextData.company.name,
+    employeeName: nextData.employee.name,
+    employeeId: nextData.employee.employeeId,
+    periodMonth: nextData.period.month,
+    periodYear: nextData.period.year,
+    templateId: payload.templateId ?? existing.templateId,
+    theme: payload.theme ?? existing.theme,
+    grossSalary,
+    netSalary,
+    data: {
+      ...nextData,
+      grossSalary,
+      netSalary,
+      calculatedDeductions: deductions,
+      generatedAt: now,
+    },
+    updatedAt: now,
+  };
+
+  const copy = [...all];
+  copy[idx] = updated;
+  await writeAllSlips(copy);
+  return updated;
 }
 
 export async function deleteSalarySlip(id: string): Promise<boolean> {
-  const response = await fetch(`${API_BASE}/salary-slip/records/${id}`, {
-    method: 'DELETE',
-  });
+  const all = await readAllSlips();
+  const filtered = all.filter((item) => item.id !== id);
+  if (filtered.length === all.length) {
+    throw new ApiError('Slip gaji tidak ditemukan', 'NOT_FOUND');
+  }
+  await writeAllSlips(filtered);
+  return true;
+}
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new ApiError(error.error || 'Gagal menghapus slip gaji', error.code);
+export async function exportSalarySlipsBackup(): Promise<string> {
+  const all = await readAllSlips();
+  return JSON.stringify(
+    { version: 1, exportedAt: new Date().toISOString(), records: all },
+    null,
+    2,
+  );
+}
+
+function extractBackupArray(parsed: unknown): unknown[] | null {
+  if (Array.isArray(parsed)) {
+    return parsed;
+  }
+  if (
+    parsed &&
+    typeof parsed === 'object' &&
+    'records' in parsed &&
+    Array.isArray(parsed.records)
+  ) {
+    return parsed.records;
+  }
+  return null;
+}
+
+export async function importSalarySlipsBackup(rawJson: string): Promise<number> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    throw new ApiError('Format file JSON tidak valid');
   }
 
-  return true;
+  const rawRecords = extractBackupArray(parsed);
+
+  if (!rawRecords) {
+    throw new ApiError('Struktur backup riwayat slip gaji tidak dikenali');
+  }
+
+  const validRecords: SavedSalarySlip[] = [];
+  for (const item of rawRecords) {
+    const check = SavedSalarySlipSchema.safeParse(item);
+    if (check.success) {
+      validRecords.push(check.data);
+    }
+  }
+
+  const existing = await readAllSlips();
+  const byId = new Map<string, SavedSalarySlip>(existing.map((s) => [s.id, s]));
+  for (const rec of validRecords) {
+    byId.set(rec.id, rec);
+  }
+
+  const merged = Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  await writeAllSlips(merged);
+  return validRecords.length;
 }

@@ -8,7 +8,13 @@
   },
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!pnpm-lock.yaml"]
+    "includes": [
+      "**",
+      "!pnpm-lock.yaml",
+      "!apps/web/src/wasm",
+      "!apps/mobile",
+      "!packages/rust-core"
+    ]
   },
   "formatter": {
     "enabled": true,

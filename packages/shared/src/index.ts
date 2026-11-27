@@ -43,6 +43,7 @@ export interface EditOperation {
   fontName: string;
   shift?: number;
   isNumeric?: boolean;
+  matchIndex?: number;
 }
 
 // API Request/Response types
@@ -132,3 +133,12 @@ export {
   PTKP_TO_TER_CATEGORY,
   TER_MONTHLY_RATES,
 } from './payroll-calculator';
+
+export {
+  calculateSalarySlip,
+  formatPayrollPeriod,
+  generateSalarySlipHTML,
+  INDONESIAN_MONTH_NAMES,
+  SALARY_SLIP_TEMPLATES,
+  type SalarySlipResult,
+} from './salary-slip-templates';

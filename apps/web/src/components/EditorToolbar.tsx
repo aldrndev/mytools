@@ -73,6 +73,7 @@ export function EditorToolbar() {
 
       const response = await editPdf({
         documentId: document.id,
+        file: pdfFile,
         edits,
         password: password || undefined,
       });
@@ -85,19 +86,16 @@ export function EditorToolbar() {
     onSuccess: (data) => {
       setLoading(false);
       if (data.success && data.downloadUrl) {
-        // Trigger download
         const link = window.document.createElement('a');
-        // Ensure absolute URL by prepending backend host if needed
-        const apiUrl = import.meta.env.VITE_API_URL || '';
-        const fullUrl = data.downloadUrl.startsWith('http')
-          ? data.downloadUrl
-          : `${apiUrl}${data.downloadUrl}`;
-
-        link.href = fullUrl;
+        link.href = data.downloadUrl;
         link.download = `edited-${pdfFile?.name || 'document.pdf'}`;
         window.document.body.appendChild(link);
         link.click();
         window.document.body.removeChild(link);
+        if (data.downloadUrl.startsWith('blob:')) {
+          const blobUrl = data.downloadUrl;
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 10_000);
+        }
       } else {
         setError(data.error || 'Failed to save PDF');
       }
