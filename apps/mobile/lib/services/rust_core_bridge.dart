@@ -51,11 +51,34 @@ typedef _EditDart = _FfiByteResult Function(
   ffi.Pointer<Utf8> passwordPtr,
 );
 
+typedef _PreviewStatementNative = _FfiStringResult Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Size,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+typedef _StatementCall<T> = T Function(
+  ffi.Pointer<ffi.Uint8>,
+  int,
+  ffi.Pointer<Utf8>,
+  ffi.Pointer<Utf8>,
+);
+
 typedef _CalcPayrollNative = _FfiStringResult Function(
   ffi.Pointer<Utf8> inputJsonPtr,
 );
 typedef _CalcPayrollDart = _FfiStringResult Function(
   ffi.Pointer<Utf8> inputJsonPtr,
+);
+typedef _TaxEditNative = _FfiByteResult Function(
+  ffi.Pointer<ffi.Uint8>,
+  ffi.Size,
+  ffi.Pointer<Utf8>,
+);
+typedef _TaxEditDart = _FfiByteResult Function(
+  ffi.Pointer<ffi.Uint8>,
+  int,
+  ffi.Pointer<Utf8>,
 );
 
 typedef _FreeByteNative = ffi.Void Function(_FfiByteResult res);
@@ -77,24 +100,40 @@ class RustPdfCoreException implements Exception {
 /// Direct C-ABI FFI bridge to `packages/rust-core` (`libpdf_editor_core`).
 class RustCoreBridge {
   RustCoreBridge._(ffi.DynamicLibrary dylib)
-      : _extractDoc = dylib
-            .lookupFunction<_ExtractNative, _ExtractDart>('pdf_core_extract_document'),
-        _editBytes = dylib
-            .lookupFunction<_EditNative, _EditDart>('pdf_core_edit_bytes'),
-        _calcPayroll = dylib.lookupFunction<_CalcPayrollNative, _CalcPayrollDart>(
-          'pdf_core_calculate_payroll',
-        ),
-        _freeByteResult = dylib
-            .lookupFunction<_FreeByteNative, _FreeByteDart>('pdf_core_free_byte_result'),
-        _freeStringResult = dylib.lookupFunction<_FreeStringNative, _FreeStringDart>(
-          'pdf_core_free_string_result',
-        );
+    : _library = dylib,
+      _extractDoc = dylib.lookupFunction<_ExtractNative, _ExtractDart>(
+        'pdf_core_extract_document',
+      ),
+      _editBytes = dylib.lookupFunction<_EditNative, _EditDart>(
+        'pdf_core_edit_bytes',
+      ),
+      _previewStatement = dylib
+          .lookupFunction<
+            _PreviewStatementNative,
+            _StatementCall<_FfiStringResult>
+          >('pdf_core_preview_statement'),
+      _exportStatement = dylib.lookupFunction<_EditNative, _EditDart>(
+        'pdf_core_export_statement',
+      ),
+      _calcPayroll = dylib.lookupFunction<_CalcPayrollNative, _CalcPayrollDart>(
+        'pdf_core_calculate_payroll',
+      ),
+      _freeByteResult = dylib.lookupFunction<_FreeByteNative, _FreeByteDart>(
+        'pdf_core_free_byte_result',
+      ),
+      _freeStringResult = dylib
+          .lookupFunction<_FreeStringNative, _FreeStringDart>(
+            'pdf_core_free_string_result',
+          );
 
   static RustCoreBridge? _instance;
   static String? _overrideDylibPath;
 
+  final ffi.DynamicLibrary _library;
   final _ExtractDart _extractDoc;
   final _EditDart _editBytes;
+  final _StatementCall<_FfiStringResult> _previewStatement;
+  final _EditDart _exportStatement;
   final _CalcPayrollDart _calcPayroll;
   final _FreeByteDart _freeByteResult;
   final _FreeStringDart _freeStringResult;
@@ -134,9 +173,34 @@ class RustCoreBridge {
       // 2. Fallback for `flutter test` & local development inside monorepo
       final cwd = Directory.current.path;
       final candidates = [
-        p.join(cwd, '..', '..', 'packages', 'rust-core', 'target', 'release', 'libpdf_editor_core.dylib'),
-        p.join(cwd, '..', '..', 'packages', 'rust-core', 'target', 'debug', 'libpdf_editor_core.dylib'),
-        p.join(cwd, 'packages', 'rust-core', 'target', 'release', 'libpdf_editor_core.dylib'),
+        p.join(
+          cwd,
+          '..',
+          '..',
+          'packages',
+          'rust-core',
+          'target',
+          'release',
+          'libpdf_editor_core.dylib',
+        ),
+        p.join(
+          cwd,
+          '..',
+          '..',
+          'packages',
+          'rust-core',
+          'target',
+          'debug',
+          'libpdf_editor_core.dylib',
+        ),
+        p.join(
+          cwd,
+          'packages',
+          'rust-core',
+          'target',
+          'release',
+          'libpdf_editor_core.dylib',
+        ),
       ];
       for (final candidate in candidates) {
         final normalized = p.normalize(candidate);
@@ -198,7 +262,8 @@ class RustCoreBridge {
           final msg = res.error.toDartString();
           throw RustPdfCoreException(
             msg,
-            isPasswordError: msg.toLowerCase().contains('password') ||
+            isPasswordError:
+                msg.toLowerCase().contains('password') ||
                 msg.toLowerCase().contains('decrypt') ||
                 msg.toLowerCase().contains('invalid pdf'),
           );
@@ -276,8 +341,9 @@ class RustCoreBridge {
     String? password,
   }) {
     final overridePath = _overrideDylibPath;
-    final serializedEdits =
-        modifiedItems.map((e) => e.toEditOperationJson()).toList();
+    final serializedEdits = modifiedItems
+        .map((e) => e.toEditOperationJson())
+        .toList();
     return Isolate.run(() {
       if (overridePath != null) {
         RustCoreBridge.configureOverridePath(overridePath);
@@ -288,5 +354,161 @@ class RustCoreBridge {
         password: password,
       );
     });
+  }
+
+  static Future<Map<String, Object?>> previewStatementAsync(
+    Uint8List pdfBytes, {
+    String? password,
+    Map<String, Object>? options,
+  }) {
+    final overridePath = _overrideDylibPath;
+    return Isolate.run(() {
+      if (overridePath != null) configureOverridePath(overridePath);
+      final bridge = instance;
+      final result = _callStatement(
+        pdfBytes,
+        password,
+        options,
+        bridge._previewStatement,
+      );
+      try {
+        if (result.error != ffi.nullptr) {
+          throw RustPdfCoreException(result.error.toDartString());
+        }
+        return jsonDecode(result.json.toDartString()) as Map<String, Object?>;
+      } finally {
+        bridge._freeStringResult(result);
+      }
+    });
+  }
+
+  static Future<Uint8List> exportStatementAsync(
+    Uint8List pdfBytes, {
+    String? password,
+    required Map<String, Object> options,
+  }) {
+    final overridePath = _overrideDylibPath;
+    return Isolate.run(() {
+      if (overridePath != null) configureOverridePath(overridePath);
+      final bridge = instance;
+      final result = _callStatement(
+        pdfBytes,
+        password,
+        options,
+        bridge._exportStatement,
+      );
+      try {
+        if (result.error != ffi.nullptr) {
+          throw RustPdfCoreException(result.error.toDartString());
+        }
+        return Uint8List.fromList(result.data.asTypedList(result.len));
+      } finally {
+        bridge._freeByteResult(result);
+      }
+    });
+  }
+
+  static Future<Map<String, Object?>> inspectTaxPdf(
+    Uint8List bytes,
+    String kind,
+  ) {
+    final overridePath = _overrideDylibPath;
+    return Isolate.run(() {
+      if (overridePath != null) configureOverridePath(overridePath);
+      final bridge = instance;
+      final call = bridge._library.lookupFunction<_ExtractNative, _ExtractDart>(
+        'pdf_core_inspect_tax_pdf',
+      );
+      final result = _callTax(bytes, kind, call);
+      try {
+        if (result.error != ffi.nullptr) {
+          throw RustPdfCoreException(result.error.toDartString());
+        }
+        return jsonDecode(result.json.toDartString()) as Map<String, Object?>;
+      } finally {
+        bridge._freeStringResult(result);
+      }
+    });
+  }
+
+  static Future<Uint8List> editTaxPdf(
+    Uint8List bytes, {
+    required String kind,
+    required String income,
+    String? assets,
+    String? debt,
+    String? otherIncome,
+    String? foreignIncome,
+    String? foreignCredit,
+    String? originalForeignCredit,
+  }) {
+    final overridePath = _overrideDylibPath;
+    return Isolate.run(() {
+      if (overridePath != null) configureOverridePath(overridePath);
+      final bridge = instance;
+      final call = bridge._library.lookupFunction<_TaxEditNative, _TaxEditDart>(
+        'pdf_core_edit_tax_pdf',
+      );
+      final result = _callTax(
+        bytes,
+        jsonEncode({
+          'kind': kind,
+          'income': income,
+          'assets': ?assets,
+          'debt': ?debt,
+          'otherIncome': ?otherIncome,
+          'foreignIncome': ?foreignIncome,
+          'foreignCredit': ?foreignCredit,
+          'originalForeignCredit': ?originalForeignCredit,
+        }),
+        call,
+      );
+      try {
+        if (result.error != ffi.nullptr) {
+          throw RustPdfCoreException(result.error.toDartString());
+        }
+        return Uint8List.fromList(result.data.asTypedList(result.len));
+      } finally {
+        bridge._freeByteResult(result);
+      }
+    });
+  }
+
+  static T _callTax<T>(
+    Uint8List bytes,
+    String input,
+    T Function(ffi.Pointer<ffi.Uint8>, int, ffi.Pointer<Utf8>) call,
+  ) {
+    final pdf = calloc<ffi.Uint8>(bytes.length);
+    final arg = input.toNativeUtf8();
+    try {
+      pdf.asTypedList(bytes.length).setAll(0, bytes);
+      return call(pdf, bytes.length, arg);
+    } finally {
+      calloc.free(pdf);
+      calloc.free(arg);
+    }
+  }
+
+  static T _callStatement<T>(
+    Uint8List pdfBytes,
+    String? password,
+    Map<String, Object>? options,
+    _StatementCall<T> call,
+  ) {
+    final input = jsonEncode(options);
+    final pdf = calloc<ffi.Uint8>(pdfBytes.length);
+    final json = input.toNativeUtf8();
+    final pw = password == null || password.isEmpty
+        ? ffi.nullptr
+        : password.toNativeUtf8();
+    try {
+      pdf.asTypedList(pdfBytes.length).setAll(0, pdfBytes);
+      return call(pdf, pdfBytes.length, json, pw);
+    } finally {
+      calloc.free(pdf);
+      calloc.free(json);
+      if (pw != ffi.nullptr) calloc.free(pw);
+    }
   }
 }

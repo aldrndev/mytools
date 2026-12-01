@@ -17,8 +17,15 @@ import type {
   TextItem as PdfJsTextItem,
   TextMarkedContent,
 } from 'pdfjs-dist/types/src/display/api';
-import { useEditorStore } from '@/stores/editorStore';
-import initWasm, { editPdfBytes } from '@/wasm/pdf_editor_core/pdf_editor_core.js';
+import { z } from 'zod';
+import type { PdfDocument } from '@/stores/editorStore';
+import initWasm, {
+  editPdfBytes,
+  editTaxPdf,
+  exportStatementEdits,
+  inspectTaxPdf,
+  previewStatementJson,
+} from '@/wasm/pdf_editor_core/pdf_editor_core.js';
 import wasmUrl from '@/wasm/pdf_editor_core/pdf_editor_core_bg.wasm?url';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
@@ -36,6 +43,128 @@ async function ensureWasmInitialized(): Promise<void> {
     });
   }
   await wasmInitPromise;
+}
+
+export type TaxDocumentKind = 'spt' | 'a1';
+
+const taxImportSchema = z.object({
+  form: z.string(),
+  income: z.number().int().nonnegative(),
+  totalPages: z.number().int().positive(),
+  assets: z.number().int().nonnegative().nullable(),
+  debt: z.number().int().nonnegative().nullable(),
+  otherIncome: z.number().int().nonnegative().nullable(),
+  foreignIncome: z.number().int().nonnegative().nullable(),
+  taxCredit: z.number().int().nonnegative().nullable(),
+  taxPayable: z.number().int().nonnegative().nullable(),
+});
+
+export type TaxImport = z.infer<typeof taxImportSchema>;
+
+export async function readTaxPdf(file: File, kind: TaxDocumentKind): Promise<TaxImport> {
+  if (file.size > MAX_PDF_FILE_SIZE) throw new Error('Ukuran PDF maksimal 50 MB.');
+  await ensureWasmInitialized();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return taxImportSchema.parse(JSON.parse(inspectTaxPdf(bytes, kind)));
+}
+
+export async function createTaxPreview(
+  source: File,
+  kind: TaxDocumentKind,
+  inputs: {
+    income: string;
+    assets?: string;
+    debt?: string;
+    otherIncome?: string;
+    foreignIncome?: string;
+    foreignCredit?: string;
+    originalForeignCredit?: string;
+  },
+): Promise<File> {
+  await ensureWasmInitialized();
+  const bytes = editTaxPdf(
+    new Uint8Array(await source.arrayBuffer()),
+    JSON.stringify({ kind, ...inputs }),
+  );
+  return new File([new Uint8Array(bytes)], `edited-${source.name}`, { type: 'application/pdf' });
+}
+
+export type StatementIncomeKind = 'adsense' | 'salary';
+
+export interface StatementIncomeInput {
+  rowId: number;
+  kind: StatementIncomeKind;
+  amount: string;
+}
+
+export interface StatementBulkEditInput {
+  groupId: number;
+  openingBalance: string;
+  debitMultiplier: number;
+  creditMultiplier: number;
+  incomes?: StatementIncomeInput[];
+}
+
+export const statementBulkEditSchema = z.object({
+  groupId: z.number().int().positive(),
+  groups: z
+    .array(
+      z.object({
+        id: z.number().int().positive(),
+        bank: z.string().nullable(),
+        accountSuffix: z.string().nullable(),
+        period: z.string().nullable(),
+        currency: z.string(),
+        firstPage: z.number().int().positive(),
+      }),
+    )
+    .nonempty(),
+  originalOpening: z.string(),
+  newOpening: z.string(),
+  originalClosing: z.string(),
+  newClosing: z.string(),
+  totalDebit: z.string(),
+  totalCredit: z.string(),
+  rows: z.array(
+    z.object({
+      id: z.number(),
+      page: z.number(),
+      date: z.string(),
+      description: z.string(),
+      debit: z.string(),
+      credit: z.string(),
+      balance: z.string(),
+      originalDebit: z.string(),
+      originalCredit: z.string(),
+      originalBalance: z.string(),
+      canConvertToIncome: z.boolean(),
+    }),
+  ),
+});
+
+export type StatementBulkEditPreview = z.infer<typeof statementBulkEditSchema>;
+
+export async function readStatementBulkEdit(
+  file: File,
+  password: string | null,
+  input: { groupId: number } | null,
+): Promise<StatementBulkEditPreview> {
+  await ensureWasmInitialized();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  return statementBulkEditSchema.parse(
+    JSON.parse(previewStatementJson(bytes, JSON.stringify(input), password ?? undefined)),
+  );
+}
+
+export async function makeStatementBulkEditPdf(
+  file: File,
+  password: string | null,
+  input: StatementBulkEditInput,
+): Promise<File> {
+  await ensureWasmInitialized();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const pdf = exportStatementEdits(bytes, JSON.stringify(input), password ?? undefined);
+  return new File([new Uint8Array(pdf)], `edited-${file.name}`, { type: 'application/pdf' });
 }
 
 export class ApiError extends Error {
@@ -196,10 +325,7 @@ export async function uploadPdf(file: File, password?: string): Promise<UploadRe
   };
 }
 
-function resolveEditTarget(
-  edit: EditRequest['edits'][number],
-  doc: ReturnType<typeof useEditorStore.getState>['document'],
-) {
+function resolveEditTarget(edit: EditRequest['edits'][number], doc: PdfDocument) {
   const page = doc?.pages[edit.pageIndex];
   if (!page) {
     return {
@@ -244,16 +370,15 @@ function resolveEditTarget(
 /**
  * Mutates PDF content streams locally via Rust WebAssembly (`packages/rust-core`).
  */
-export async function editPdf(request: EditRequest): Promise<EditResponse> {
-  const storeState = useEditorStore.getState();
-  const sourceFile = request.file ?? storeState.pdfFile;
+export async function editPdf(request: EditRequest, document: PdfDocument): Promise<EditResponse> {
+  const sourceFile = request.file;
   if (!sourceFile) {
     throw new Error('Source PDF file not found in memory. Please re-open the PDF.');
   }
 
   await ensureWasmInitialized();
 
-  const enrichedEdits = request.edits.map((edit) => resolveEditTarget(edit, storeState.document));
+  const enrichedEdits = request.edits.map((edit) => resolveEditTarget(edit, document));
 
   const pdfBytes = new Uint8Array(await sourceFile.arrayBuffer());
   const editedBytes = editPdfBytes(

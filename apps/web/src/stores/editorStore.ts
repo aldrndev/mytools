@@ -1,4 +1,5 @@
-import { create } from 'zustand';
+import { createContext, useContext } from 'react';
+import { createStore, type StateCreator, useStore } from 'zustand';
 
 export interface TextItem {
   id: string;
@@ -34,6 +35,12 @@ export interface PdfDocument {
   fonts?: Record<string, FontInfo>;
 }
 
+export type ExtractedPdfDocument = Omit<PdfDocument, 'pages'> & {
+  pages: (Omit<PdfPage, 'textItems'> & {
+    textItems: Omit<TextItem, 'originalText' | 'isModified'>[];
+  })[];
+};
+
 interface EditorState {
   document: PdfDocument | null;
   pdfFile: File | null;
@@ -46,7 +53,7 @@ interface EditorState {
   loadedFonts: Set<string>;
 
   // Actions
-  setDocument: (doc: PdfDocument) => void;
+  setDocument: (doc: ExtractedPdfDocument) => void;
   setPdfFile: (file: File) => void;
   setCurrentPage: (page: number) => void;
   setZoom: (zoom: number) => void;
@@ -60,7 +67,7 @@ interface EditorState {
   addLoadedFont: (fontName: string) => void;
 }
 
-export const useEditorStore = create<EditorState>((set, get) => ({
+const initializeEditor: StateCreator<EditorState> = (set, get) => ({
   document: null,
   pdfFile: null,
   currentPage: 0,
@@ -155,4 +162,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     newSet.add(fontName);
     set({ loadedFonts: newSet });
   },
-}));
+});
+
+export const createEditorStore = () => createStore(initializeEditor);
+
+export const EditorStoreContext = createContext(createEditorStore());
+
+export function useEditorStore(): EditorState;
+export function useEditorStore<T>(selector: (state: EditorState) => T): T;
+export function useEditorStore<T>(selector?: (state: EditorState) => T) {
+  return useStore(useContext(EditorStoreContext), (state) => (selector ? selector(state) : state));
+}

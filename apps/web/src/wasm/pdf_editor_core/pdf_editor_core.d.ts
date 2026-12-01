@@ -12,10 +12,18 @@ export function calculatePayrollJson(input_json: string): string;
  */
 export function editPdfBytes(pdf_bytes: Uint8Array | number[], edits_json: string, password?: string | null): Uint8Array;
 
+export function editTaxPdf(bytes: Uint8Array | number[], input: string): Uint8Array;
+
+export function exportStatementEdits(bytes: Uint8Array | number[], options: string, password?: string | null): Uint8Array;
+
 /**
  * Extract editable PDF text items and viewport coordinates directly via `lopdf`.
  */
 export function extractPdfDocumentJson(pdf_bytes: Uint8Array | number[], password?: string | null): string;
+
+export function inspectTaxPdf(bytes: Uint8Array | number[], kind: string): string;
+
+export function previewStatementJson(bytes: Uint8Array | number[], options: string, password?: string | null): string;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -23,7 +31,11 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly calculatePayrollJson: (a: number, b: number) => [number, number, number, number];
     readonly editPdfBytes: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
+    readonly editTaxPdf: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly exportStatementEdits: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly extractPdfDocumentJson: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly inspectTaxPdf: (a: number, b: number, c: number, d: number) => [number, number, number, number];
+    readonly previewStatementJson: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly __wbindgen_exn_store: (a: number) => void;
     readonly __externref_table_alloc: () => number;
     readonly __wbindgen_externrefs: WebAssembly.Table;

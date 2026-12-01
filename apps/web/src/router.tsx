@@ -38,7 +38,26 @@ const salaryHistoryRoute = createRoute({
   ),
 });
 
-const routeTree = rootRoute.addChildren([indexRoute, editorRoute, salaryRoute, salaryHistoryRoute]);
+const sptRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/spt-tahunan',
+  component: lazyRouteComponent(() => import('./pages/TaxPage'), 'SptPage'),
+});
+
+const a1Route = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/bukti-potong-a1',
+  component: lazyRouteComponent(() => import('./pages/TaxPage'), 'A1Page'),
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  editorRoute,
+  salaryRoute,
+  salaryHistoryRoute,
+  sptRoute,
+  a1Route,
+]);
 
 export const router = createRouter({ routeTree, scrollRestoration: true });
 

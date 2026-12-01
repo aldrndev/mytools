@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../models/payroll_models.dart';
+import 'company_logo.dart';
 
 class _LineItem {
   const _LineItem(this.label, this.amount);
@@ -48,6 +49,9 @@ class SalarySlipPdfBuilder {
       for (final c in d.customDeductions) _LineItem(c.name, c.amount),
     ].where((item) => item.amount > 0).toList();
 
+    final logoBytes = await CompanyLogo.rasterBytes(data.company.logoBase64);
+    final logo = logoBytes == null ? null : pw.MemoryImage(logoBytes);
+
     doc.addPage(
       pw.Page(
         pageFormat: pageFormat,
@@ -55,11 +59,26 @@ class SalarySlipPdfBuilder {
         build: (context) {
           switch (templateId) {
             case SlipTemplateId.formalCompact:
-              return _buildCompactLayout(data, earningsItems, deductionItems);
+              return _buildCompactLayout(
+                data,
+                earningsItems,
+                deductionItems,
+                logo,
+              );
             case SlipTemplateId.formalCorporate:
-              return _buildCorporateLayout(data, earningsItems, deductionItems);
+              return _buildCorporateLayout(
+                data,
+                earningsItems,
+                deductionItems,
+                logo,
+              );
             case SlipTemplateId.formalStandar:
-              return _buildStandardLayout(data, earningsItems, deductionItems);
+              return _buildStandardLayout(
+                data,
+                earningsItems,
+                deductionItems,
+                logo,
+              );
           }
         },
       ),
@@ -72,6 +91,7 @@ class SalarySlipPdfBuilder {
     SalarySlipData data,
     List<_LineItem> earnings,
     List<_LineItem> deductions,
+    pw.MemoryImage? logo,
   ) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
@@ -87,7 +107,7 @@ class SalarySlipPdfBuilder {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              _companyBlock(data.company),
+              _companyBlock(data.company, logo),
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.end,
                 children: [
@@ -101,7 +121,10 @@ class SalarySlipPdfBuilder {
                   pw.SizedBox(height: 2),
                   pw.Text(
                     data.period.formatted,
-                    style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey800),
+                    style: const pw.TextStyle(
+                      fontSize: 10,
+                      color: PdfColors.grey800,
+                    ),
                   ),
                   pw.SizedBox(height: 2),
                   pw.Text(
@@ -154,12 +177,13 @@ class SalarySlipPdfBuilder {
     SalarySlipData data,
     List<_LineItem> earnings,
     List<_LineItem> deductions,
+    pw.MemoryImage? logo,
   ) {
     final twoCols = data.orientation == SlipOrientation.landscape;
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
-        _companyBlock(data.company),
+        _companyBlock(data.company, logo),
         pw.SizedBox(height: 8),
         pw.Container(
           padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -235,11 +259,13 @@ class SalarySlipPdfBuilder {
     SalarySlipData data,
     List<_LineItem> earnings,
     List<_LineItem> deductions,
+    pw.MemoryImage? logo,
   ) {
     final inlineParts = <String>[
       'NIK: ${data.employee.employeeId}',
       'Nama: ${data.employee.name}',
-      if (data.employee.position.isNotEmpty) 'Posisi: ${data.employee.position}',
+      if (data.employee.position.isNotEmpty)
+        'Posisi: ${data.employee.position}',
       if (data.employee.department.isNotEmpty)
         'Departemen: ${data.employee.department}',
     ];
@@ -257,10 +283,13 @@ class SalarySlipPdfBuilder {
           child: pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
-              _companyBlock(data.company),
+              _companyBlock(data.company, logo),
               pw.Text(
                 data.period.formatted,
-                style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
+                style: const pw.TextStyle(
+                  fontSize: 9,
+                  color: PdfColors.grey700,
+                ),
               ),
             ],
           ),
@@ -309,11 +338,17 @@ class SalarySlipPdfBuilder {
             children: [
               pw.Text(
                 'GAJI BERSIH',
-                style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold),
+                style: pw.TextStyle(
+                  fontSize: 10,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
               pw.Text(
                 formatRupiah(data.netSalary),
-                style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+                style: pw.TextStyle(
+                  fontSize: 13,
+                  fontWeight: pw.FontWeight.bold,
+                ),
               ),
             ],
           ),
@@ -324,10 +359,20 @@ class SalarySlipPdfBuilder {
     );
   }
 
-  static pw.Widget _companyBlock(CompanyInfo company) {
+  static pw.Widget _companyBlock(CompanyInfo company, pw.MemoryImage? logo) {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
+        if (logo != null) ...[
+          pw.Image(
+            logo,
+            width: 106,
+            height: 32,
+            fit: pw.BoxFit.contain,
+            alignment: pw.Alignment.centerLeft,
+          ),
+          pw.SizedBox(height: 5),
+        ],
         pw.Text(
           company.name.isEmpty ? 'Perusahaan' : company.name,
           style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),

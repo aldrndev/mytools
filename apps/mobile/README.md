@@ -1,4 +1,4 @@
-# mytools_mobile
+# DigiTools Mobile
 
 A new Flutter project.
 

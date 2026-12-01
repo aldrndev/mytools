@@ -1,6 +1,7 @@
 import type { PTKPStatus } from '@pdf-editor/shared';
-import { ArrowLeft, HelpCircle, User, X } from 'lucide-react';
+import { ArrowLeft, HelpCircle, User } from 'lucide-react';
 import { useState } from 'react';
+import { GlassDialog } from '@/components/layout/GlassDialog';
 import { useSalarySlipStore } from '@/stores/salarySlipStore';
 
 interface EmployeeFormProps {
@@ -66,87 +67,76 @@ export function EmployeeForm({ onNext, onPrev }: EmployeeFormProps) {
   const years = Array.from({ length: 5 }, (_, i) => currentYear - 2 + i);
 
   return (
-    <div className="glass-card p-6 sm:p-8">
+    <div className="glass-card p-4 sm:p-8">
       <div className="flex items-center gap-4 mb-6 sm:mb-8">
-        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-          <User className="w-6 h-6 text-emerald-400" />
+        <div className="tool-icon">
+          <User className="size-6" aria-hidden="true" />
         </div>
         <div>
           <h2 className="text-2xl font-bold text-white">Informasi Karyawan</h2>
-          <p className="text-dark-400">Masukkan detail karyawan dan periode gaji</p>
         </div>
       </div>
 
-      {/* PTKP Help Modal */}
       {showPtkpHelp && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
-          <div className="bg-dark-800 rounded-2xl max-w-lg w-full max-h-[80vh] overflow-y-auto">
-            <div className="sticky top-0 bg-dark-900/80 backdrop-blur-md p-4 border-b border-dark-700/50 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-white">Panduan Status PTKP</h3>
-              <button
-                type="button"
-                onClick={() => setShowPtkpHelp(false)}
-                className="p-2 hover:bg-dark-700 rounded-lg transition"
-              >
-                <X className="w-5 h-5 text-dark-300" />
-              </button>
+        <GlassDialog title="Panduan status PTKP" onDismiss={() => setShowPtkpHelp(false)}>
+          <div className="space-y-4 text-sm">
+            <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-4">
+              <p className="text-emerald-300 font-medium mb-2">Apa itu PTKP?</p>
+              <p className="text-dark-300">
+                <strong>PTKP (Penghasilan Tidak Kena Pajak)</strong> adalah batas penghasilan yang
+                tidak dikenakan pajak PPh 21. Status PTKP menentukan besarnya pengurangan
+                penghasilan kena pajak berdasarkan status pernikahan dan tanggungan.
+              </p>
             </div>
-            <div className="p-4 space-y-4 text-sm">
-              <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-lg p-4">
-                <p className="text-emerald-300 font-medium mb-2">Apa itu PTKP?</p>
-                <p className="text-dark-300">
-                  <strong>PTKP (Penghasilan Tidak Kena Pajak)</strong> adalah batas penghasilan yang
-                  tidak dikenakan pajak PPh 21. Status PTKP menentukan besarnya pengurangan
-                  penghasilan kena pajak berdasarkan status pernikahan dan tanggungan.
+
+            <div className="space-y-3">
+              <div className="bg-dark-700/50 rounded-lg p-3">
+                <p className="font-medium text-emerald-400 mb-1">TK (Tidak Kawin)</p>
+                <p className="text-dark-300 text-xs">
+                  Untuk karyawan yang belum menikah atau lajang.
                 </p>
+                <ul className="text-dark-400 text-xs mt-1 ml-4 list-disc">
+                  <li>TK/0 = Tanpa tanggungan</li>
+                  <li>TK/1-3 = Dengan 1-3 tanggungan (orang tua/saudara)</li>
+                </ul>
               </div>
 
-              <div className="space-y-3">
-                <div className="bg-dark-700/50 rounded-lg p-3">
-                  <p className="font-medium text-emerald-400 mb-1">TK (Tidak Kawin)</p>
-                  <p className="text-dark-300 text-xs">
-                    Untuk karyawan yang belum menikah atau lajang.
-                  </p>
-                  <ul className="text-dark-400 text-xs mt-1 ml-4 list-disc">
-                    <li>TK/0 = Tanpa tanggungan</li>
-                    <li>TK/1-3 = Dengan 1-3 tanggungan (orang tua/saudara)</li>
-                  </ul>
-                </div>
-
-                <div className="bg-dark-700/50 rounded-lg p-3">
-                  <p className="font-medium text-blue-400 mb-1">K (Kawin)</p>
-                  <p className="text-dark-300 text-xs">
-                    Untuk karyawan yang sudah menikah, pasangan tidak bekerja.
-                  </p>
-                  <ul className="text-dark-400 text-xs mt-1 ml-4 list-disc">
-                    <li>K/0 = Kawin tanpa anak</li>
-                    <li>K/1-3 = Kawin dengan 1-3 anak</li>
-                  </ul>
-                </div>
-
-                <div className="bg-dark-700/50 rounded-lg p-3">
-                  <p className="font-medium text-purple-400 mb-1">
-                    K/I (Kawin, Penghasilan Digabung)
-                  </p>
-                  <p className="text-dark-300 text-xs">
-                    Untuk karyawan yang sudah menikah dan pasangan juga bekerja, dimana penghasilan
-                    digabungkan untuk perhitungan pajak.
-                  </p>
-                  <ul className="text-dark-400 text-xs mt-1 ml-4 list-disc">
-                    <li>K/I/0-3 = Sesuai jumlah anak (0-3)</li>
-                  </ul>
-                </div>
+              <div className="bg-dark-700/50 rounded-lg p-3">
+                <p className="font-medium text-blue-400 mb-1">K (Kawin)</p>
+                <p className="text-dark-300 text-xs">
+                  Untuk karyawan yang sudah menikah, pasangan tidak bekerja.
+                </p>
+                <ul className="text-dark-400 text-xs mt-1 ml-4 list-disc">
+                  <li>K/0 = Kawin tanpa anak</li>
+                  <li>K/1-3 = Kawin dengan 1-3 anak</li>
+                </ul>
               </div>
 
-              <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
-                <p className="text-amber-300 text-xs">
-                  💡 <strong>Tips:</strong> Jika ragu, tanyakan ke bagian HRD atau lihat SPT (Surat
-                  Pemberitahuan Tahunan) karyawan. Umumnya karyawan lajang menggunakan TK/0.
+              <div className="bg-dark-700/50 rounded-lg p-3">
+                <p className="font-medium text-purple-400 mb-1">
+                  K/I (Kawin, Penghasilan Digabung)
                 </p>
+                <p className="text-dark-300 text-xs">
+                  Untuk karyawan yang sudah menikah dan pasangan juga bekerja, dimana penghasilan
+                  digabungkan untuk perhitungan pajak.
+                </p>
+                <ul className="text-dark-400 text-xs mt-1 ml-4 list-disc">
+                  <li>K/I/0-3 = Sesuai jumlah anak (0-3)</li>
+                </ul>
               </div>
             </div>
+
+            <div className="bg-amber-500/10 border border-amber-500/20 rounded-lg p-3">
+              <p className="text-amber-300 text-xs">
+                💡 <strong>Tips:</strong> Jika ragu, tanyakan ke bagian HRD atau lihat SPT (Surat
+                Pemberitahuan Tahunan) karyawan. Umumnya karyawan lajang menggunakan TK/0.
+              </p>
+            </div>
+            <button type="button" onClick={() => setShowPtkpHelp(false)} className="liquid-button">
+              Tutup panduan
+            </button>
           </div>
-        </div>
+        </GlassDialog>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
@@ -358,10 +348,7 @@ export function EmployeeForm({ onNext, onPrev }: EmployeeFormProps) {
             <ArrowLeft className="w-5 h-5" />
             Kembali
           </button>
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 transition-colors px-8 py-3 rounded-xl font-semibold text-white"
-          >
+          <button type="submit" className="liquid-button px-8">
             Lanjutkan
           </button>
         </div>

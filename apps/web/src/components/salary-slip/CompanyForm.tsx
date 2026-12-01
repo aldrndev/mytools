@@ -62,65 +62,17 @@ export function CompanyForm({ onNext }: CompanyFormProps) {
   };
 
   return (
-    <div className="glass-card p-6 sm:p-8">
+    <div className="glass-card p-4 sm:p-8">
       <div className="flex items-center gap-4 mb-6 sm:mb-8">
-        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-          <Building2 className="w-6 h-6 text-emerald-400" />
+        <div className="tool-icon">
+          <Building2 className="size-6" aria-hidden="true" />
         </div>
         <div>
           <h2 className="text-2xl font-bold text-white">Informasi Perusahaan</h2>
-          <p className="text-dark-400">Masukkan detail perusahaan untuk slip gaji</p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Logo Upload */}
-        <div>
-          <span className="block text-sm font-medium text-dark-300 mb-2 tracking-wide">
-            Logo Perusahaan{' '}
-            <span className="text-amber-400 text-xs">(Opsional tapi disarankan)</span>
-          </span>
-          {logoPreview ? (
-            <div className="relative inline-block">
-              {/* biome-ignore lint/performance/noImgElement: Vite SPA project (next/image is unavailable) */}
-              <img
-                src={logoPreview}
-                alt="Logo preview"
-                className="h-20 object-contain rounded-lg bg-white p-2"
-              />
-              <button
-                type="button"
-                aria-label="Hapus logo"
-                onClick={removeLogo}
-                className="absolute -top-2 -right-2 w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-white hover:bg-red-600 transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-          ) : (
-            <div
-              {...getRootProps()}
-              className={`upload-zone rounded-2xl p-8 text-center cursor-pointer bg-dark-900/20 border-2 border-dashed border-dark-700/50 hover:border-emerald-500/50 hover:bg-dark-800/50 transition-all ${
-                isDragActive ? 'active' : ''
-              }`}
-            >
-              <input
-                id="company-logo-input"
-                aria-label="Upload Logo Perusahaan"
-                {...getInputProps()}
-              />
-              <Upload className="w-8 h-8 mx-auto mb-2 text-dark-400" />
-              <p className="text-dark-300 text-sm">Drag & drop logo atau klik untuk upload</p>
-              <p className="text-dark-500 text-xs mt-1">PNG, JPG, SVG (Maks. 2MB)</p>
-            </div>
-          )}
-          {uploadError && (
-            <p className="text-red-400 text-sm mt-2 font-medium bg-red-500/10 p-2 rounded-lg border border-red-500/20">
-              ⚠️ {uploadError}
-            </p>
-          )}
-        </div>
-
         {/* Company Name */}
         <div>
           <label
@@ -146,7 +98,7 @@ export function CompanyForm({ onNext }: CompanyFormProps) {
             htmlFor="company-address"
             className="block text-sm font-medium text-dark-300 mb-2 tracking-wide"
           >
-            Alamat <span className="text-amber-400 text-xs">(Opsional tapi disarankan)</span>
+            Alamat <span className="text-dark-400 text-xs">(opsional)</span>
           </label>
           <textarea
             id="company-address"
@@ -158,12 +110,60 @@ export function CompanyForm({ onNext }: CompanyFormProps) {
           />
         </div>
 
+        {/* Logo Upload */}
+        <div>
+          <span className="block text-sm font-medium text-dark-300 mb-2 tracking-wide">
+            Logo perusahaan <span className="text-dark-400 text-xs">(opsional)</span>
+          </span>
+          {logoPreview ? (
+            <div className="relative inline-block">
+              {/* biome-ignore lint/performance/noImgElement: Vite SPA project (next/image is unavailable) */}
+              <img
+                src={logoPreview}
+                alt="Pratinjau logo perusahaan"
+                className="h-20 object-contain rounded-lg bg-white p-2"
+              />
+              <button
+                type="button"
+                aria-label="Hapus logo"
+                onClick={removeLogo}
+                className="liquid-control absolute -top-2 -right-2 bg-dark-900 text-red-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div
+              {...getRootProps({ role: 'button', 'aria-label': 'Pilih logo perusahaan' })}
+              className={`upload-zone flex min-h-14 cursor-pointer items-center gap-3 rounded-2xl bg-dark-950/25 px-4 py-3 ${
+                isDragActive ? 'active' : ''
+              }`}
+            >
+              <input
+                id="company-logo-input"
+                aria-label="Upload Logo Perusahaan"
+                {...getInputProps()}
+              />
+              <Upload className="size-5 shrink-0 text-emerald-200" aria-hidden="true" />
+              <div>
+                <p className="text-sm font-semibold">Pilih atau seret logo</p>
+                <p className="mt-0.5 text-xs text-dark-300">PNG, JPG, atau SVG · maks. 2 MB</p>
+              </div>
+            </div>
+          )}
+          {uploadError && (
+            <p
+              role="alert"
+              className="text-red-300 text-sm mt-2 font-medium bg-red-500/10 p-2 rounded-lg border border-red-500/20"
+            >
+              {uploadError}
+            </p>
+          )}
+        </div>
+
         {/* Submit */}
         <div className="flex justify-end pt-4">
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 transition-colors px-8 py-3 rounded-xl font-semibold text-white"
-          >
+          <button type="submit" className="liquid-button px-8">
             Lanjutkan
           </button>
         </div>

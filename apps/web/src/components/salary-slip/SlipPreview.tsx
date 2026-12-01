@@ -158,12 +158,11 @@ export function SlipPreview({ onPrev }: SlipPreviewProps) {
     <div className="glass-card p-4 sm:p-8">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-0 mb-6 sm:mb-8">
         <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-            <Eye className="w-6 h-6 text-emerald-400" />
+          <div className="tool-icon">
+            <Eye className="size-6" aria-hidden="true" />
           </div>
           <div>
             <h2 className="text-2xl font-bold text-white">Preview &amp; Download</h2>
-            <p className="text-dark-400">Diproses 100% lokal di perangkat Anda tanpa server</p>
           </div>
         </div>
 
@@ -260,7 +259,7 @@ export function SlipPreview({ onPrev }: SlipPreviewProps) {
             type="button"
             onClick={handlePrint}
             disabled={isLoading}
-            className="bg-emerald-600 hover:bg-emerald-500 transition-colors flex items-center justify-center gap-2 px-8 py-3 rounded-xl font-semibold text-white disabled:opacity-50 w-full sm:w-auto"
+            className="liquid-button px-8 w-full sm:w-auto"
           >
             <Printer className="w-5 h-5" />
             Cetak / Simpan PDF

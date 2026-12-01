@@ -5,13 +5,13 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/payroll_models.dart';
 import '../services/salary_slip_db.dart';
-import '../services/salary_slip_pdf_builder.dart';
 import '../theme/app_theme.dart';
+import '../widgets/salary_slip_preview.dart';
+import '../widgets/studio_ui.dart';
 
 class SalarySlipHistoryScreen extends StatefulWidget {
   const SalarySlipHistoryScreen({
@@ -105,14 +105,158 @@ class _SalarySlipHistoryScreenState extends State<SalarySlipHistoryScreen> {
       await _reload();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$count slip gaji berhasil diimpor.')),
+        SnackBar(content: Text('$count slip gaji berhasil dipulihkan.')),
       );
     } catch (err) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal mengimpor backup: $err')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Gagal mengimpor backup: $err')));
     }
+  }
+
+  Future<void> _openFilterSheet() async {
+    final nowYear = DateTime.now().year;
+    final years = List.generate(6, (i) => nowYear - 2 + i);
+    var tempMonth = _selectedMonth;
+    var tempYear = _selectedYear;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return StudioSheetBody(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Filter Periode Arsip',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.3,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          setSheetState(() {
+                            tempMonth = null;
+                            tempYear = null;
+                          });
+                        },
+                        child: const Text('Semua Periode'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: const Text('Semua Tahun'),
+                            selected: tempYear == null,
+                            onSelected: (_) =>
+                                setSheetState(() => tempYear = null),
+                          ),
+                        ),
+                        ...years.map((y) {
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text('$y'),
+                              selected: tempYear == y,
+                              selectedColor: AppColors.emeraldPrimary
+                                  .withValues(alpha: 0.22),
+                              onSelected: (_) =>
+                                  setSheetState(() => tempYear = y),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: 12,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: 2.5,
+                        ),
+                    itemBuilder: (_, idx) {
+                      final m = idx + 1;
+                      final selected = tempMonth == m;
+                      return Material(
+                        color: selected
+                            ? AppColors.emeraldPrimary.withValues(alpha: 0.18)
+                            : AppColors.bgElevated,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => setSheetState(
+                            () => tempMonth = selected ? null : m,
+                          ),
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: selected
+                                    ? AppColors.emeraldBright
+                                    : AppColors.borderSubtle,
+                              ),
+                            ),
+                            child: Text(
+                              kIndonesianMonths[idx],
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: selected
+                                    ? AppColors.emeraldBright
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  StudioPrimaryButton(
+                    label: 'Terapkan Filter',
+                    color: AppColors.emeraldPrimary,
+                    deepColor: AppColors.emeraldDeep,
+                    onPressed: () {
+                      setState(() {
+                        _selectedMonth = tempMonth;
+                        _selectedYear = tempYear;
+                      });
+                      Navigator.of(ctx).pop();
+                      _reload();
+                    },
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _confirmDelete(SavedSalarySlip slip) async {
@@ -120,9 +264,20 @@ class _SalarySlipHistoryScreenState extends State<SalarySlipHistoryScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.bgSurface,
-        title: const Text('Hapus Slip Gaji?'),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.borderStrong),
+        ),
+        title: const Text(
+          'Hapus Arsip Slip Gaji?',
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+        ),
         content: Text(
-          'Hapus slip gaji ${slip.employeeName} (${slip.data.period.formatted}) dari penyimpanan lokal?',
+          'Hapus permanen slip ${slip.employeeName} (${slip.data.period.formatted}) dari penyimpanan SQLite perangkat?',
+          style: const TextStyle(
+            fontSize: 13.5,
+            color: AppColors.textSecondary,
+          ),
         ),
         actions: [
           TextButton(
@@ -149,18 +304,30 @@ class _SalarySlipHistoryScreenState extends State<SalarySlipHistoryScreen> {
       MaterialPageRoute<void>(
         builder: (ctx) => Scaffold(
           appBar: AppBar(
-            title: Text(
-              '${slip.employeeName} • ${slip.data.period.formatted}',
-              style: const TextStyle(fontSize: 16),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  slip.employeeName,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  '${slip.data.period.formatted} • ${slip.templateId.title}',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
-          body: PdfPreview(
-            pdfFileName:
-                'slip-gaji-${slip.employeeId}-${slip.periodYear}-${slip.periodMonth}.pdf',
-            canChangeOrientation: false,
-            canChangePageFormat: false,
-            canDebug: false,
-            build: (_) => SalarySlipPdfBuilder.buildPdf(
+          body: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            child: SalarySlipPreview(
               data: slip.data,
               templateId: slip.templateId,
             ),
@@ -174,149 +341,261 @@ class _SalarySlipHistoryScreenState extends State<SalarySlipHistoryScreen> {
   Widget build(BuildContext context) {
     final totalNet = _slips.fold<int>(0, (sum, s) => sum + s.netSalary);
     final uniqueEmp = _slips.map((s) => s.employeeId).toSet().length;
+    final hasActiveFilter = _selectedMonth != null || _selectedYear != null;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final filterLabel = switch ((_selectedMonth, _selectedYear)) {
+      (final int m, final int y) =>
+        '${kIndonesianMonths[m - 1].substring(0, 3)} $y',
+      (final int m, null) => kIndonesianMonths[m - 1].substring(0, 3),
+      (null, final int y) => '$y',
+      _ => 'Periode',
+    };
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Column(
           children: [
-            Text(
-              'Riwayat Slip Gaji',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            Text(
-              'Tersimpan permanen di SQLite perangkat (Offline)',
-              style: TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Impor Backup JSON',
-            onPressed: _importJsonBackup,
-            icon: const Icon(Icons.file_upload_outlined),
-          ),
-          IconButton(
-            tooltip: 'Ekspor Backup JSON',
-            onPressed: _slips.isEmpty ? null : _exportJsonBackup,
-            icon: const Icon(Icons.file_download_outlined),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _StatChip(
-                        label: 'Total Slip',
-                        value: '${_slips.length}',
-                      ),
+            StudioScreenHeader(
+              title: 'Riwayat Slip Gaji',
+              actions: [
+                MenuAnchor(
+                  menuChildren: [
+                    MenuItemButton(
+                      leadingIcon: const Icon(Icons.file_upload_outlined),
+                      onPressed: _importJsonBackup,
+                      child: const Text('Impor candangan'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _StatChip(
-                        label: 'Karyawan',
-                        value: '$uniqueEmp',
-                      ),
+                    MenuItemButton(
+                      leadingIcon: const Icon(Icons.file_download_outlined),
+                      onPressed: _slips.isEmpty ? null : _exportJsonBackup,
+                      child: const Text('Ekspor cadangan'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      flex: 2,
-                      child: _StatChip(
-                        label: 'Total Net',
-                        value: formatRupiah(totalNet),
-                        highlight: true,
+                  ],
+                  builder: (context, controller, child) => StudioActionPill(
+                    icon: Icons.folder_copy_outlined,
+                    label: 'Cadangan',
+                    accentColor: AppColors.emeraldBright,
+                    onTap: controller.isOpen
+                        ? controller.close
+                        : controller.open,
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Column(
+                children: [
+                  // Search & Period Filter Bar
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _searchCtrl,
+                          onChanged: (_) => _reload(),
+                          style: const TextStyle(fontSize: 13.5),
+                          decoration: InputDecoration(
+                            labelText: 'Cari slip gaji',
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 19,
+                              color: AppColors.textMuted,
+                            ),
+                            suffixIcon: _searchCtrl.text.isNotEmpty
+                                ? IconButton(
+                                    tooltip: 'Hapus pencarian',
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      _reload();
+                                    },
+                                    icon: const Icon(
+                                      Icons.close_rounded,
+                                      size: 17,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      StudioActionPill(
+                        icon: Icons.calendar_month_outlined,
+                        label: filterLabel,
+                        active: hasActiveFilter,
+                        accentColor: AppColors.emeraldBright,
+                        onTap: _openFilterSheet,
+                      ),
+                    ],
+                  ),
+                  if (_slips.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${_slips.length} slip · $uniqueEmp karyawan · Total bersih ${formatRupiah(totalNet)}',
+                        style: AppTextStyles.bodySecondary,
                       ),
                     ),
                   ],
+                ],
+              ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.emeraldBright,
+                      ),
+                    )
+                  : _slips.isEmpty
+                  ? _buildEmptyVaultState(hasActiveFilter)
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 2, 20, 24),
+                      itemCount: _slips.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
+                      itemBuilder: (_, idx) {
+                        final slip = _slips[idx];
+                        return _PayslipStubCard(
+                          slip: slip,
+                          onPreviewPdf: () => _openPdfSheet(slip),
+                          onEdit: () => widget.onEditSlip(slip),
+                          onDelete: () => _confirmDelete(slip),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyVaultState(bool hasActiveFilter) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 400),
+          child: StudioSurfaceCard(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: AppColors.emeraldPrimary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppColors.emeraldPrimary.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.inventory_2_outlined,
+                    size: 26,
+                    color: AppColors.emeraldBright,
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Row(
+                const SizedBox(height: 16),
+                Text(
+                  hasActiveFilter || _searchCtrl.text.isNotEmpty
+                      ? 'Slip tidak ditemukan'
+                      : 'Belum ada slip gaji',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 16.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.25,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  hasActiveFilter || _searchCtrl.text.isNotEmpty
+                      ? 'Coba kata kunci atau periode lain.'
+                      : 'Slip yang Anda simpan akan muncul di sini.',
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.bodySecondary,
+                ),
+                const SizedBox(height: 18),
+                if (hasActiveFilter || _searchCtrl.text.isNotEmpty)
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      setState(() {
+                        _searchCtrl.clear();
+                        _selectedMonth = null;
+                        _selectedYear = null;
+                      });
+                      _reload();
+                    },
+                    icon: const Icon(Icons.filter_alt_off_outlined, size: 17),
+                    label: const Text('Reset filter'),
+                  )
+                else
+                  StudioPrimaryButton(
+                    label: 'Buat slip gaji',
+                    icon: Icons.add_rounded,
+                    color: AppColors.emeraldPrimary,
+                    deepColor: AppColors.emeraldDeep,
+                    onPressed: widget.onCreateNew,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PayslipStubCard extends StatelessWidget {
+  const _PayslipStubCard({
+    required this.slip,
+    required this.onPreviewPdf,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final SavedSalarySlip slip;
+  final VoidCallback onPreviewPdf;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return StudioSurfaceCard(
+      padding: EdgeInsets.zero,
+      onTap: onPreviewPdf,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(slip.employeeName, style: AppTextStyles.sectionTitle),
+                const SizedBox(height: 4),
+                Text(
+                  '${slip.employeeId} · ${slip.companyName}',
+                  style: AppTextStyles.bodySecondary,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _searchCtrl,
-                        onChanged: (_) => _reload(),
-                        decoration: const InputDecoration(
-                          hintText: 'Cari nama, NIK, atau perusahaan...',
-                          prefixIcon: Icon(Icons.search, size: 20),
-                          isDense: true,
-                        ),
-                      ),
+                    Text(
+                      slip.data.period.formatted,
+                      style: AppTextStyles.bodySecondary,
                     ),
-                    const SizedBox(width: 8),
-                    PopupMenuButton<int?>(
-                      tooltip: 'Filter Bulan',
-                      initialValue: _selectedMonth,
-                      onSelected: (m) {
-                        setState(() => _selectedMonth = m == 0 ? null : m);
-                        _reload();
-                      },
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(value: 0, child: Text('Semua Bulan')),
-                        for (var i = 0; i < 12; i++)
-                          PopupMenuItem(
-                            value: i + 1,
-                            child: Text(kIndonesianMonths[i]),
-                          ),
-                      ],
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.bgElevated,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.borderSubtle),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          _selectedMonth == null
-                              ? 'Bulan'
-                              : kIndonesianMonths[_selectedMonth! - 1]
-                                  .substring(0, 3),
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    PopupMenuButton<int>(
-                      tooltip: 'Filter Tahun',
-                      onSelected: (y) {
-                        setState(() => _selectedYear = y == 0 ? null : y);
-                        _reload();
-                      },
-                      itemBuilder: (_) {
-                        final nowYear = DateTime.now().year;
-                        return [
-                          const PopupMenuItem(
-                            value: 0,
-                            child: Text('Semua Tahun'),
-                          ),
-                          for (var i = 0; i < 6; i++)
-                            PopupMenuItem(
-                              value: nowYear - 2 + i,
-                              child: Text('${nowYear - 2 + i}'),
-                            ),
-                        ];
-                      },
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.bgElevated,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.borderSubtle),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          _selectedYear == null ? 'Tahun' : '$_selectedYear',
-                          style: const TextStyle(fontSize: 13),
-                        ),
+                    Text(
+                      formatRupiah(slip.netSalary),
+                      style: AppTextStyles.tabularFigures.copyWith(
+                        color: AppColors.emeraldBright,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -324,214 +603,37 @@ class _SalarySlipHistoryScreenState extends State<SalarySlipHistoryScreen> {
               ],
             ),
           ),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _slips.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.receipt_long_outlined,
-                                size: 48,
-                                color: AppColors.textMuted,
-                              ),
-                              const SizedBox(height: 12),
-                              const Text(
-                                'Belum ada riwayat slip gaji',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.emeraldPrimary,
-                                ),
-                                onPressed: widget.onCreateNew,
-                                icon: const Icon(Icons.add),
-                                label: const Text('Buat Slip Gaji'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                        itemCount: _slips.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (_, idx) {
-                          final slip = _slips[idx];
-                          return Card(
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(16),
-                              onTap: () => _openPdfSheet(slip),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            slip.employeeName,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '${slip.employeeId} • ${slip.companyName}',
-                                            style: const TextStyle(
-                                              fontSize: 12,
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 6),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 3,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: AppColors.bgElevated,
-                                              borderRadius:
-                                                  BorderRadius.circular(99),
-                                            ),
-                                            child: Text(
-                                              slip.data.period.formatted,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                color: AppColors.emeraldPrimary,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.end,
-                                      children: [
-                                        Text(
-                                          formatRupiah(slip.netSalary),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 15,
-                                            color: AppColors.emeraldPrimary,
-                                            fontFeatures: [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              tooltip: 'Preview & Cetak PDF',
-                                              onPressed: () =>
-                                                  _openPdfSheet(slip),
-                                              icon: const Icon(
-                                                Icons.picture_as_pdf_outlined,
-                                                size: 20,
-                                              ),
-                                            ),
-                                            IconButton(
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              tooltip: 'Edit Slip',
-                                              onPressed: () =>
-                                                  widget.onEditSlip(slip),
-                                              icon: const Icon(
-                                                Icons.edit_outlined,
-                                                size: 20,
-                                              ),
-                                            ),
-                                            IconButton(
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              tooltip: 'Hapus',
-                                              onPressed: () =>
-                                                  _confirmDelete(slip),
-                                              icon: const Icon(
-                                                Icons.delete_outline,
-                                                size: 20,
-                                                color: AppColors.dangerRed,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatChip extends StatelessWidget {
-  const _StatChip({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
-
-  final String label;
-  final String value;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: highlight
-            ? AppColors.emeraldPrimary.withValues(alpha: 0.12)
-            : AppColors.bgSurface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: highlight
-              ? AppColors.emeraldPrimary.withValues(alpha: 0.35)
-              : AppColors.borderSubtle,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: highlight
-                  ? AppColors.emeraldPrimary
-                  : AppColors.textPrimary,
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                TextButton.icon(
+                  onPressed: onPreviewPdf,
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                  label: const Text('Lihat PDF'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.emeraldBright,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onEdit,
+                  icon: const Icon(Icons.edit_outlined, size: 17),
+                  label: const Text('Edit'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textPrimary,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onDelete,
+                  icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                  label: const Text('Hapus'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.dangerRed,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

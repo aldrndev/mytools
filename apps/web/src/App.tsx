@@ -1,8 +1,13 @@
 import { RouterProvider } from '@tanstack/react-router';
+import { MotionConfig } from 'framer-motion';
 import { router } from './router';
 
 function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <MotionConfig reducedMotion="user">
+      <RouterProvider router={router} />
+    </MotionConfig>
+  );
 }
 
 export default App;

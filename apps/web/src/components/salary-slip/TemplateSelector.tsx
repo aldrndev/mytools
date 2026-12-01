@@ -8,9 +8,9 @@ interface TemplateSelectorProps {
 }
 
 const TEMPLATES: { id: TemplateId; name: string; desc: string }[] = [
-  { id: 'formal_standar', name: 'Standar Umum', desc: 'Format dua kolom standar HRD' },
-  { id: 'formal_compact', name: 'Slip Rahasia', desc: 'Format ringkas 1 kolom (Thermal/A5)' },
-  { id: 'formal_corporate', name: 'Korporat', desc: 'Format resmi & tegas untuk enterprise' },
+  { id: 'formal_standar', name: 'Standar Umum', desc: 'Susunan dua kolom' },
+  { id: 'formal_compact', name: 'Slip Rahasia', desc: 'Susunan ringkas satu kolom' },
+  { id: 'formal_corporate', name: 'Korporat', desc: 'Susunan formal dengan rincian penggajian' },
 ];
 
 export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
@@ -25,26 +25,26 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
   return (
     <div className="glass-card p-4 sm:p-8">
       <div className="flex items-center gap-4 mb-6 sm:mb-8">
-        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-          <Palette className="w-6 h-6 text-emerald-400" />
+        <div className="tool-icon">
+          <Palette className="size-6" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-white">Pilih Template</h2>
-          <p className="text-dark-400">Pilih layout dan orientasi kertas</p>
+          <h2 className="text-2xl font-bold text-white">Pilih templat</h2>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Template Selection */}
         <div>
-          <h3 className="text-lg font-semibold text-white mb-4">Layout Template</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+          <h3 className="text-lg font-semibold text-white mb-4">Tata letak</h3>
+          <div className="grid gap-2 sm:grid-cols-3">
             {TEMPLATES.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setSelectedTemplate(t.id)}
-                className={`p-3 rounded-lg border-2 transition-all text-left ${
+                aria-pressed={selectedTemplate === t.id}
+                className={`rounded-2xl p-3 border-2 transition-all text-left ${
                   selectedTemplate === t.id
                     ? 'border-emerald-500 bg-emerald-500/10'
                     : 'border-dark-700/50 bg-dark-900/40 hover:border-dark-500'
@@ -57,7 +57,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
                 >
                   {t.name}
                 </span>
-                <span className="text-xs text-dark-400 line-clamp-2">{t.desc}</span>
+                <span className="text-xs text-dark-300">{t.desc}</span>
               </button>
             ))}
           </div>
@@ -70,6 +70,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
             <button
               type="button"
               onClick={() => setOrientation('portrait')}
+              aria-pressed={orientation === 'portrait'}
               className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-3 ${
                 orientation === 'portrait'
                   ? 'border-emerald-500 bg-emerald-500/10'
@@ -84,12 +85,13 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
                   orientation === 'portrait' ? 'text-emerald-400' : 'text-dark-300'
                 }`}
               >
-                Portrait
+                Tegak
               </span>
             </button>
             <button
               type="button"
               onClick={() => setOrientation('landscape')}
+              aria-pressed={orientation === 'landscape'}
               className={`p-4 rounded-xl border-2 transition-all flex flex-col items-center gap-3 ${
                 orientation === 'landscape'
                   ? 'border-emerald-500 bg-emerald-500/10'
@@ -104,7 +106,7 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
                   orientation === 'landscape' ? 'text-emerald-400' : 'text-dark-300'
                 }`}
               >
-                Landscape
+                Mendatar
               </span>
             </button>
           </div>
@@ -120,11 +122,8 @@ export function TemplateSelector({ onNext, onPrev }: TemplateSelectorProps) {
             <ArrowLeft className="w-5 h-5" />
             Kembali
           </button>
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 transition-colors px-8 py-3 rounded-xl font-semibold text-white w-full sm:w-auto"
-          >
-            Lihat Preview
+          <button type="submit" className="liquid-button px-8 w-full sm:w-auto">
+            Lihat pratinjau
           </button>
         </div>
       </form>

@@ -5,6 +5,8 @@ use lopdf::{Dictionary, Document, Object, ObjectId, StringFormat};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub(crate) mod form;
+
 #[derive(Debug, Error)]
 pub enum PdfEditError {
     #[error("Invalid PDF or password: {0}")]
@@ -344,11 +346,14 @@ fn extract_raw_bytes_from_text_op(op_name: &str, operands: &[Object]) -> Option<
     }
 }
 
+pub(crate) type HorizontalMoves = HashMap<(usize, String, usize), f64>;
+
 fn process_operations_and_shift(
     operations: Vec<Operation>,
     page_ops: &[EditOperation],
     page_fonts: &HashMap<Vec<u8>, FontMetrics>,
     occurrence_counters: &mut HashMap<String, usize>,
+    moves: &HorizontalMoves,
 ) -> (Vec<Operation>, usize) {
     let mut new_instructions: Vec<Operation> = Vec::with_capacity(operations.len());
     let mut applied_count = 0usize;
@@ -402,15 +407,26 @@ fn process_operations_and_shift(
                             .is_numeric
                             .unwrap_or_else(|| is_numeric_text(&edit_op.original_text));
 
-                        let shift_amount = if should_shift {
-                            let old_w =
-                                calculate_text_width_in_units(&edit_op.original_text, current_metrics);
+                        let width_change = if should_shift {
+                            let old_w = calculate_text_width_in_units(
+                                &edit_op.original_text,
+                                current_metrics,
+                            );
                             let new_w =
                                 calculate_text_width_in_units(&edit_op.new_text, current_metrics);
                             ((new_w - old_w) / 1000.0) * current_font_size
                         } else {
                             0.0
                         };
+                        let move_x = moves
+                            .get(&(
+                                edit_op.page_index,
+                                edit_op.original_text.clone(),
+                                current_occ,
+                            ))
+                            .copied()
+                            .unwrap_or_default();
+                        let shift_amount = width_change - move_x;
 
                         if shift_amount.abs() > f64::EPSILON {
                             apply_backward_shift(&mut new_instructions, shift_amount);
@@ -504,6 +520,15 @@ pub fn edit_pdf_bytes(
     edits: &[EditOperation],
     password: Option<&str>,
 ) -> Result<PdfEditResult, PdfEditError> {
+    edit_pdf_bytes_with_moves(pdf_bytes, edits, password, &HorizontalMoves::new())
+}
+
+pub(crate) fn edit_pdf_bytes_with_moves(
+    pdf_bytes: &[u8],
+    edits: &[EditOperation],
+    password: Option<&str>,
+    moves: &HorizontalMoves,
+) -> Result<PdfEditResult, PdfEditError> {
     let mut doc = match password.filter(|p| !p.is_empty()) {
         Some(pw) => {
             let mut opts = lopdf::LoadOptions::default();
@@ -567,6 +592,7 @@ pub fn edit_pdf_bytes(
                 &page_ops,
                 &page_fonts,
                 &mut occurrence_counters,
+                moves,
             );
 
             if count > 0 {

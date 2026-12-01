@@ -1,19 +1,20 @@
 import { Outlet, useLocation } from '@tanstack/react-router';
+import { useEditorStore } from '@/stores/editorStore';
 import { Footer } from './Footer';
 import { Navbar } from './Navbar';
 
 export function MainLayout() {
-  const location = useLocation();
-  const isToolPage =
-    location.pathname.includes('pdf-editor') || location.pathname.includes('salary-slip');
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const hasDocument = useEditorStore((state) => Boolean(state.document && state.pdfFile));
+  const isWorkbench = pathname === '/pdf-editor' && hasDocument;
 
   return (
-    <div className="min-h-screen flex flex-col bg-dark-950">
-      {!isToolPage && <Navbar />}
-      <main className={`flex-1 ${isToolPage ? '' : 'pt-24 pb-8'}`}>
+    <div className="app-canvas flex min-h-dvh flex-col">
+      {!isWorkbench && <Navbar />}
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
-      {!isToolPage && <Footer />}
+      {pathname === '/' && <Footer />}
     </div>
   );
 }

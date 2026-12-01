@@ -1,5 +1,7 @@
 pub mod payroll;
 pub mod pdf_editor;
+mod statement;
+mod tax;
 
 pub use payroll::{
     calculate_all_deductions, calculate_gross_salary, calculate_net_salary, calculate_pph21_ter,
@@ -51,6 +53,16 @@ mod wasm_api {
     use crate::calculate_payroll_from_json;
     use crate::pdf_editor::{edit_pdf_bytes, extract_pdf_document, EditOperation};
 
+    #[wasm_bindgen(js_name = inspectTaxPdf)]
+    pub fn wasm_inspect_tax_pdf(bytes: &[u8], kind: &str) -> Result<String, JsValue> {
+        crate::tax::read_json(bytes, kind).map_err(|error| JsValue::from_str(&error))
+    }
+
+    #[wasm_bindgen(js_name = editTaxPdf)]
+    pub fn wasm_edit_tax_pdf(bytes: &[u8], input: &str) -> Result<Vec<u8>, JsValue> {
+        crate::tax::edit_pdf(bytes, input).map_err(|error| JsValue::from_str(&error))
+    }
+
     /// Edit a PDF buffer in-memory by mutating raw PDF content streams (`Tj`, `TJ`, `Td`, `Tm`)
     /// while preserving embedded fonts, vector graphics, and right-aligned numeric anchors.
     #[wasm_bindgen(js_name = editPdfBytes)]
@@ -78,6 +90,26 @@ mod wasm_api {
             .map_err(|e| JsValue::from_str(&e.to_string()))?;
 
         serde_json::to_string(&doc).map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+
+    #[wasm_bindgen(js_name = previewStatementJson)]
+    pub fn wasm_preview_statement(
+        bytes: &[u8],
+        options: &str,
+        password: Option<String>,
+    ) -> Result<String, JsValue> {
+        crate::statement::preview_json(bytes, password.as_deref(), options)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    #[wasm_bindgen(js_name = exportStatementEdits)]
+    pub fn wasm_export_statement(
+        bytes: &[u8],
+        options: &str,
+        password: Option<String>,
+    ) -> Result<Vec<u8>, JsValue> {
+        crate::statement::export(bytes, password.as_deref(), options)
+            .map_err(|e| JsValue::from_str(&e))
     }
 
     /// Calculate gross salary, Indonesian PPh 21 TER + BPJS deductions, and net salary.
@@ -125,6 +157,56 @@ pub mod ffi {
             .to_str()
             .map(Some)
             .map_err(|e| format!("Invalid UTF-8 string argument: {e}"))
+    }
+
+    unsafe fn tax_arguments<'a>(
+        pdf: *const u8,
+        len: usize,
+        input: *const c_char,
+    ) -> Result<(&'a [u8], &'a str), String> {
+        if pdf.is_null() || len == 0 {
+            return Err("PDF kosong.".into());
+        }
+        Ok((slice::from_raw_parts(pdf, len), opt_cstr(input)?.ok_or("Data pajak kosong.")?))
+    }
+
+    /// # Safety
+    /// The PDF buffer and C string must be readable. Free the result with `pdf_core_free_string_result`.
+    #[no_mangle]
+    pub unsafe extern "C" fn pdf_core_inspect_tax_pdf(pdf: *const u8, len: usize, kind: *const c_char) -> FfiStringResult {
+        match tax_arguments(pdf, len, kind).and_then(|(pdf, kind)| crate::tax::read_json(pdf, kind)) {
+            Ok(json) => FfiStringResult {
+                json: into_c_string(json),
+                error: ptr::null_mut(),
+            },
+            Err(error) => FfiStringResult {
+                json: ptr::null_mut(),
+                error: into_c_string(error),
+            },
+        }
+    }
+
+    /// # Safety
+    /// The PDF buffer and C string must be readable. Free the result with `pdf_core_free_byte_result`.
+    #[no_mangle]
+    pub unsafe extern "C" fn pdf_core_edit_tax_pdf(pdf: *const u8, len: usize, input: *const c_char) -> FfiByteResult {
+        match tax_arguments(pdf, len, input).and_then(|(pdf, input)| crate::tax::edit_pdf(pdf, input)) {
+            Ok(bytes) => {
+                let mut bytes = std::mem::ManuallyDrop::new(bytes);
+                FfiByteResult {
+                    data: bytes.as_mut_ptr(),
+                    len: bytes.len(),
+                    cap: bytes.capacity(),
+                    error: ptr::null_mut(),
+                }
+            }
+            Err(error) => FfiByteResult {
+                data: ptr::null_mut(),
+                len: 0,
+                cap: 0,
+                error: into_c_string(error),
+            },
+        }
     }
 
     /// Extract editable PDF text items and page dimensions as JSON for native Flutter overlay.
@@ -252,6 +334,79 @@ pub mod ffi {
                 len: 0,
                 cap: 0,
                 error: into_c_string(e.to_string()),
+            },
+        }
+    }
+
+    unsafe fn statement_arguments<'a>(
+        pdf: *const u8,
+        len: usize,
+        options: *const c_char,
+        password: *const c_char,
+    ) -> Result<(&'a [u8], &'a str, Option<&'a str>), String> {
+        if pdf.is_null() || len == 0 {
+            return Err("PDF kosong.".into());
+        }
+        let options = opt_cstr(options)?.ok_or("Pengaturan perubahan kosong.")?;
+        Ok((
+            slice::from_raw_parts(pdf, len),
+            options,
+            opt_cstr(password)?,
+        ))
+    }
+
+    /// # Safety
+    /// The PDF buffer and non-null strings must be readable. Free the result with
+    /// `pdf_core_free_string_result`.
+    #[no_mangle]
+    pub unsafe extern "C" fn pdf_core_preview_statement(
+        pdf: *const u8,
+        len: usize,
+        options: *const c_char,
+        password: *const c_char,
+    ) -> FfiStringResult {
+        match statement_arguments(pdf, len, options, password).and_then(
+            |(pdf, options, password)| crate::statement::preview_json(pdf, password, options),
+        ) {
+            Ok(json) => FfiStringResult {
+                json: into_c_string(json),
+                error: ptr::null_mut(),
+            },
+            Err(error) => FfiStringResult {
+                json: ptr::null_mut(),
+                error: into_c_string(error),
+            },
+        }
+    }
+
+    /// # Safety
+    /// The PDF buffer and non-null strings must be readable. Free the result with
+    /// `pdf_core_free_byte_result`.
+    #[no_mangle]
+    pub unsafe extern "C" fn pdf_core_export_statement(
+        pdf: *const u8,
+        len: usize,
+        options: *const c_char,
+        password: *const c_char,
+    ) -> FfiByteResult {
+        match statement_arguments(pdf, len, options, password)
+            .and_then(|(pdf, options, password)| crate::statement::export(pdf, password, options))
+        {
+            Ok(mut bytes) => {
+                let result = FfiByteResult {
+                    data: bytes.as_mut_ptr(),
+                    len: bytes.len(),
+                    cap: bytes.capacity(),
+                    error: ptr::null_mut(),
+                };
+                std::mem::forget(bytes);
+                result
+            }
+            Err(error) => FfiByteResult {
+                data: ptr::null_mut(),
+                len: 0,
+                cap: 0,
+                error: into_c_string(error),
             },
         }
     }

@@ -74,14 +74,13 @@ export function SalaryForm({ onNext, onPrev }: SalaryFormProps) {
   const formatInput = (value: number) => (value === 0 ? '' : value.toString());
 
   return (
-    <div className="glass-card p-6 sm:p-8">
+    <div className="glass-card p-4 sm:p-8">
       <div className="flex items-center gap-4 mb-6 sm:mb-8">
-        <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center">
-          <DollarSign className="w-6 h-6 text-emerald-400" />
+        <div className="tool-icon">
+          <DollarSign className="size-6" aria-hidden="true" />
         </div>
         <div>
           <h2 className="text-2xl font-bold text-white">Komponen Gaji</h2>
-          <p className="text-dark-400">Masukkan detail pendapatan dan konfigurasi potongan</p>
         </div>
       </div>
 
@@ -436,10 +435,7 @@ export function SalaryForm({ onNext, onPrev }: SalaryFormProps) {
             <ArrowLeft className="w-5 h-5" />
             Kembali
           </button>
-          <button
-            type="submit"
-            className="bg-emerald-600 hover:bg-emerald-500 transition-colors px-8 py-3 rounded-xl font-semibold text-white"
-          >
+          <button type="submit" className="liquid-button px-8">
             Lanjutkan
           </button>
         </div>
